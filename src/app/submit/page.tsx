@@ -32,18 +32,80 @@ type CommandSuggestion = {
   start: number;
   end: number;
   command: MessageCommand;
+  left: number;
+  top: number;
 };
 
-function getCommandSuggestion(value: string, caret: number): CommandSuggestion | null {
+function getCommandSuggestion(value: string, caret: number): Omit<CommandSuggestion, "left" | "top"> | null {
   const beforeCaret = value.slice(0, caret);
   const token = beforeCaret.match(/(?:^|\s)(\S+)$/)?.[1]?.toLowerCase();
-  if (token !== "to" && token !== "from") return null;
+  const command = token && (["to", "from"] as const).find((candidate) => candidate.startsWith(token));
+  if (!command) return null;
 
   return {
     start: caret - token.length,
     end: caret,
-    command: token,
+    command,
   };
+}
+
+function getCaretPosition(textarea: HTMLTextAreaElement, index: number) {
+  const mirror = document.createElement("div");
+  const marker = document.createElement("span");
+  const style = window.getComputedStyle(textarea);
+  const textareaRect = textarea.getBoundingClientRect();
+  const copiedStyles = [
+    "boxSizing", "width", "fontFamily", "fontSize", "fontStyle", "fontWeight",
+    "fontStretch", "letterSpacing", "lineHeight", "textTransform", "textIndent",
+    "paddingTop", "paddingRight", "paddingBottom", "paddingLeft", "borderTopWidth",
+    "borderRightWidth", "borderBottomWidth", "borderLeftWidth", "tabSize",
+  ] as const;
+
+  mirror.style.position = "fixed";
+  mirror.style.left = `${textareaRect.left}px`;
+  mirror.style.top = `${textareaRect.top}px`;
+  mirror.style.visibility = "hidden";
+  mirror.style.whiteSpace = "pre-wrap";
+  mirror.style.overflowWrap = "break-word";
+  mirror.style.overflow = "hidden";
+  for (const property of copiedStyles) {
+    mirror.style[property] = style[property];
+  }
+  mirror.textContent = textarea.value.slice(0, index);
+  marker.textContent = "\u200b";
+  mirror.appendChild(marker);
+  document.body.appendChild(mirror);
+
+  const markerRect = marker.getBoundingClientRect();
+  const position = {
+    left: Math.min(markerRect.left, window.innerWidth - 220),
+    top: Math.min(markerRect.bottom - textarea.scrollTop + 4, window.innerHeight - 100),
+  };
+  mirror.remove();
+  return position;
+}
+
+function renderMessageOverlay(value: string) {
+  const commandPattern = /\b(?:to|from):(?=\s|$)/giu;
+  const pieces: React.ReactNode[] = [];
+  let lastIndex = 0;
+
+  for (const match of value.matchAll(commandPattern)) {
+    const index = match.index!;
+    if (index > lastIndex) pieces.push(value.slice(lastIndex, index));
+    pieces.push(
+      <span
+        key={`${index}-${match[0]}`}
+        className="rounded-[4px] bg-accent/10 text-transparent outline outline-1 outline-accent/60"
+      >
+        {match[0]}
+      </span>
+    );
+    lastIndex = index + match[0].length;
+  }
+
+  if (lastIndex < value.length) pieces.push(value.slice(lastIndex));
+  return pieces;
 }
 
 function readStoryCommands(value: string) {
@@ -86,6 +148,19 @@ export default function Submit() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+
+  const updateCommandSuggestion = (value: string, caret: number) => {
+    const suggestion = getCommandSuggestion(value, caret);
+    if (!suggestion || !messageRef.current) {
+      setCommandSuggestion(null);
+      return;
+    }
+
+    setCommandSuggestion({
+      ...suggestion,
+      ...getCaretPosition(messageRef.current, suggestion.start),
+    });
+  };
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
@@ -215,6 +290,13 @@ export default function Submit() {
               Message
             </label>
             <div className="relative">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-px bottom-0 top-[9px] z-[1] overflow-hidden whitespace-pre-wrap break-words rounded-lg px-3 py-3 text-sm leading-6 text-transparent"
+                style={{ transform: `translateY(-${messageRef.current?.scrollTop ?? 0}px)` }}
+              >
+                {renderMessageOverlay(message)}
+              </div>
               <textarea
                 ref={messageRef}
                 id="message"
@@ -229,15 +311,21 @@ export default function Submit() {
                 aria-activedescendant={
                   commandSuggestion ? `message-command-${commandSuggestion.command}` : undefined
                 }
-                className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                className="relative z-0 mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 value={message}
                 onBlur={() => setCommandSuggestion(null)}
                 onChange={(event) => {
                   const nextMessage = event.target.value;
                   setMessage(nextMessage);
-                  setCommandSuggestion(
-                    getCommandSuggestion(nextMessage, event.currentTarget.selectionStart)
-                  );
+                  updateCommandSuggestion(nextMessage, event.currentTarget.selectionStart);
+                }}
+                onScroll={(event) => {
+                  const textarea = event.currentTarget;
+                  const overlay = textarea.parentElement?.querySelector<HTMLElement>("[aria-hidden='true']");
+                  if (overlay) overlay.style.transform = `translateY(-${textarea.scrollTop}px)`;
+                  if (commandSuggestion) {
+                    updateCommandSuggestion(textarea.value, textarea.selectionStart);
+                  }
                 }}
                 onKeyDown={(event) => {
                   if (!commandSuggestion) return;
@@ -255,7 +343,8 @@ export default function Submit() {
                   id="message-command-list"
                   role="listbox"
                   aria-label="Message commands"
-                  className="mt-2 w-64 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg"
+                  className="fixed z-50 w-52 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg"
+                  style={{ left: commandSuggestion.left, top: commandSuggestion.top }}
                 >
                 <button
                   id={`message-command-${commandSuggestion.command}`}
@@ -264,7 +353,7 @@ export default function Submit() {
                   aria-selected="true"
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => insertMessageCommand(commandSuggestion.command)}
-                  className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none"
+                  className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-accent/30 bg-accent/5 px-3 text-left text-sm text-ink transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:border-accent/50 focus-visible:bg-surface-raised focus-visible:outline-none"
                 >
                   <span className="font-medium">{commandSuggestion.command}:</span>
                   <span className="text-xs text-muted">
