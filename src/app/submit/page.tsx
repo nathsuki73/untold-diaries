@@ -42,6 +42,9 @@ function getCommandSuggestion(value: string, caret: number): Omit<CommandSuggest
   const command = token && (["to", "from"] as const).find((candidate) => candidate.startsWith(token));
   if (!command) return null;
 
+  const existingCommands = [...value.matchAll(/(?:^|\s)(to|from):(?:"[^"\r\n]*"|[^\s#]*)/giu)];
+  if (existingCommands.some((match) => match[1].toLowerCase() === command)) return null;
+
   return {
     start: caret - token.length,
     end: caret,
@@ -119,7 +122,18 @@ function readStoryCommands(value: string) {
   const spans = [{ start: tagStart, end: tagEnd }];
   const metadata: { to?: string; from?: string } = {};
 
-  for (const match of value.matchAll(/(?:^|\s)(to|from):(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)) {
+  const commandMatches = [...value.matchAll(/(?:^|\s)(to|from):(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)];
+  const commandCounts = commandMatches.reduce<Record<MessageCommand, number>>(
+    (counts, match) => {
+      const command = match[1].toLowerCase() as MessageCommand;
+      counts[command] += 1;
+      return counts;
+    },
+    { to: 0, from: 0 }
+  );
+  if (commandCounts.to > 1 || commandCounts.from > 1) return null;
+
+  for (const match of commandMatches) {
     const start = match.index! + match[0].indexOf(match[1]);
     const end = match.index! + match[0].length;
     const command = match[1].toLowerCase() as MessageCommand;
@@ -136,6 +150,21 @@ function readStoryCommands(value: string) {
   return tag && message
     ? { tag, message, to: metadata.to ?? "", from: metadata.from ?? "" }
     : null;
+}
+
+function getMessageValidationError(value: string) {
+  const commands = [...value.matchAll(/(?:^|\s)(to|from):(?:"[^"\r\n]*"|[^\s#]+)/giu)];
+  const counts = commands.reduce<Record<MessageCommand, number>>(
+    (result, match) => {
+      result[match[1].toLowerCase() as MessageCommand] += 1;
+      return result;
+    },
+    { to: 0, from: 0 }
+  );
+  if (counts.to > 1 || counts.from > 1) {
+    return "Use only one to: command and one from: command.";
+  }
+  return "Write a message and add one group tag, like #SPC.";
 }
 
 export default function Submit() {
@@ -178,7 +207,7 @@ export default function Submit() {
 
     const story = readStoryCommands(message);
     if (!story) {
-      setSubmitError("Write a message and add one group tag, like #SPC.");
+      setSubmitError(getMessageValidationError(message));
       document.getElementById("message")?.focus();
       return;
     }
@@ -225,7 +254,7 @@ export default function Submit() {
     if (submitting) return;
 
     if (!readStoryCommands(message)) {
-      setSubmitError("Write a message and add one group tag, like #SPC.");
+      setSubmitError(getMessageValidationError(message));
       document.getElementById("message")?.focus();
       return;
     }
