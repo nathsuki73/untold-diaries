@@ -17,6 +17,29 @@ Untold Diaries is a public collection of anonymous notes. Write to someone, leav
 - **Share a story.** Copy a short link or create a 1080 × 1920 share image. Supported devices can open the system share sheet. See the [story sharing guide](./STORY_SHARING.md) for platform details.
 - **Read on any screen.** The site supports light and dark themes, responsive cards, and reduced motion.
 
+## Screenshots
+
+The screenshots use sample stories.
+
+### Landing
+
+| Desktop | Mobile |
+| --- | --- |
+| <img src="./docs/screenshots/landing-desktop.png" width="640" alt="Untold Diaries homepage with the illustrated hero and story carousel on desktop" /> | <img src="./docs/screenshots/landing-mobile.png" width="195" alt="Untold Diaries homepage with the illustrated hero and story carousel on mobile" /> |
+
+### Browse
+
+| Desktop | Mobile |
+| --- | --- |
+| <img src="./docs/screenshots/browse-desktop.png" width="640" alt="Browse stories with search and a grid of story cards on desktop" /> | <img src="./docs/screenshots/browse-mobile.png" width="195" alt="Browse stories with search and a grid of story cards on mobile" /> |
+
+### Submit
+
+| Desktop | Mobile |
+| --- | --- |
+| <img src="./docs/screenshots/submit-desktop.png" width="640" alt="Submit form with a message field and song picker on desktop" /> | <img src="./docs/screenshots/submit-mobile.png" width="195" alt="Submit form with a message field and song picker on mobile" /> |
+
+
 ## Tech stack
 
 | Technology | Role |
