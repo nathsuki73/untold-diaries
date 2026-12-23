@@ -1,47 +1,83 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+<div align="center">
+  <img src="./public/kit/hero-letter.webp" width="390" alt="An illustrated purple envelope holding a letter, a vinyl record, and a quill" />
+  <h1>Untold Diaries</h1>
+  <p><em>A place for the words you haven’t said.</em></p>
+  <p><a href="https://untold-diaries.vercel.app/">Visit the site</a> · <a href="#run-locally">Run locally</a> · <a href="./STORY_SHARING.md">Story sharing guide</a></p>
+</div>
 
-## Getting Started
+## What it’s for
 
-First, run the development server:
+Untold Diaries is a public collection of anonymous notes. Write to someone, leave a thought for whoever finds it, or add a Spotify track that captures how it felt. You can post and read without an account. Leave out personal details you don’t want published.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## What you can do
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **Write a note.** Add optional `to:` and `from:` fields, hashtags, or a Spotify song.
+- **Discover stories.** Browse recent notes or search by recipient and tag. Click a hashtag on a story to start a new note with that tag filled in.
+- **Listen while you read.** Stories with an attached track include a Spotify player.
+- **Share a story.** Copy a short link or create a 1080 × 1920 share image. Supported devices can open the system share sheet. See the [story sharing guide](./STORY_SHARING.md) for platform details.
+- **Read on any screen.** The site supports light and dark themes, responsive cards, and reduced motion.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Tech stack
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Technology | Role |
+| --- | --- |
+| Next.js 15, React 19, TypeScript | App Router pages, interactive UI, and API routes |
+| Tailwind CSS 4, Lucide, Inter, Newsreader | Styling, icons, and typography |
+| Turso and libSQL | Story storage, tags, and short links. Local development can use a SQLite file. |
+| Spotify Web API and embeds | Track search, song metadata, and playback |
+| Cloudflare Turnstile | Verification when someone submits a story |
+| Canvas and Web Share APIs | Share image rendering and native sharing where supported |
+| Vercel | Hosting for the live site |
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+1. Install dependencies.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+   ```bash
+   npm ci
+   ```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+2. Create `.env.local` in the repository root. Keep credentials out of Git.
 
-## Deploy on Vercel
+   ```dotenv
+   NEXT_PUBLIC_SITE_URL=http://localhost:3000
+   TURSO_DATABASE_URL=file:local.db
+   TURSO_AUTH_TOKEN=
+   SPOTIFY_CLIENT_ID=
+   SPOTIFY_CLIENT_SECRET=
+   NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+   TURNSTILE_SECRET_KEY=
+   ```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+   Use a `libsql://` URL and a token for hosted Turso. Supply Spotify credentials for song search and a Turnstile site key and secret to submit stories.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+3. If you’re starting with an empty local database, run the following from the repository root with the SQLite CLI. For an existing database, apply only the migrations it still needs.
 
-## Website Story sharing
+   ```sql
+   -- Open with: sqlite3 local.db
+   CREATE TABLE submissions (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     name TEXT NOT NULL,
+     message TEXT NOT NULL,
+     "from" TEXT,
+     track TEXT,
+     emotion INTEGER
+   );
+   .read migrations/001_story_tags.sql
+   .read migrations/002_story_shares.sql
+   .read migrations/003_multiple_story_tags.sql
+   ```
 
-The Share button on a story creates a 1080 × 1920 image and a tracked
-destination link entirely in the browser. Supported devices can hand the image
-to the OS share sheet; every device can download the image and copy the link.
+4. Run `npm run dev` and open [localhost:3000](http://localhost:3000). To run a production build locally, use `npm run build` followed by `npm start`.
 
-Browsers cannot open Instagram, Facebook, or Messenger Story composers with
-prefilled content, and no browser API can insert a native Link sticker. The
-copied link is intended for the app’s own Link sticker. See
-[`STORY_SHARING.md`](./STORY_SHARING.md) for platform details and limitations.
+## Project layout
+
+| Path | What’s inside |
+| --- | --- |
+| [src/app](./src/app) | Landing, Browse, Submit, story and support pages, plus API routes |
+| [src/components](./src/components) | Story cards, search, carousel, and sharing UI |
+| [src/lib](./src/lib) | Database, Spotify, tags, and sharing logic |
+| [migrations](./migrations) | SQL migrations for tags and story links |
+| [public/kit](./public/kit) | Illustrations and other web assets |
+
+Untold Diaries is an independent project. Find the team and contact details on the [Support page](https://untold-diaries.vercel.app/support).
