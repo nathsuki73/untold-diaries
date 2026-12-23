@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { credits } from "@/lib/team";
 import BrandLogo from "@/components/BrandLogo";
 
 const footerLinks = [
@@ -10,8 +9,6 @@ const footerLinks = [
   { href: "/privacy", label: "Privacy Policy" },
   { href: "/terms", label: "Terms & Conditions" },
 ];
-
-
 
 export default function Footer() {
   return (
@@ -45,12 +42,9 @@ export default function Footer() {
           </nav>
         </div>
 
-        <div className="mt-8 flex flex-col gap-2 border-t border-line pt-6 text-xs leading-5 text-muted sm:flex-row sm:items-start sm:justify-between">
-          <p>© 2026 Untold Diaries. All rights reserved.</p>
-          <p className="max-w-xl sm:text-right">
-            Designed and developed by {credits.join(", ")}.
-          </p>
-        </div>
+        <p className="mt-8 border-t border-line pt-6 text-xs leading-5 text-muted">
+          © 2026 Untold Diaries. All rights reserved.
+        </p>
       </div>
     </footer>
   );

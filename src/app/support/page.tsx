@@ -1,3 +1,4 @@
+import { ArrowUpRight, Mail } from "lucide-react";
 import InfoPage, { Contact } from "@/components/InfoPage";
 import { credits } from "@/lib/team";
 
@@ -20,8 +21,21 @@ export default function Support() {
       </section>
       <section>
         <h2>Behind Untold Diaries</h2>
-        <ul>{credits.map(name => <li key={name}>{name}</li>)}</ul>
-        <p><a href="https://nathsky.dev">nathsky.dev</a></p>
+        <ul className="flex flex-wrap gap-x-6">
+          {credits.map(({ name, href }) => {
+            const email = href.startsWith("mailto:");
+            const Icon = email ? Mail : ArrowUpRight;
+            return (
+              <li key={name}>
+                <a href={href} className="inline-flex min-h-11 items-center gap-1">
+                  {name}
+                  <span className="sr-only">{email ? " (email)" : " (portfolio)"}</span>
+                  <Icon size={15} aria-hidden="true" />
+                </a>
+              </li>
+            );
+          })}
+        </ul>
       </section>
     </InfoPage>
   );
