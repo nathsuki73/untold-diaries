@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowLeft, Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
@@ -201,6 +202,7 @@ function getMessageValidationError(value: string) {
 }
 
 export default function Submit() {
+  const router = useRouter();
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
   const [commandSuggestion, setCommandSuggestion] = useState<CommandSuggestion | null>(null);
@@ -312,7 +314,7 @@ export default function Submit() {
         return;
       }
 
-      window.location.href = `/view?id=${data.id}`;
+      router.push(`/view?id=${data.id}`);
     } catch {
       setSubmitError("Couldn’t reach the server. Please try again.");
       setSubmitting(false);
