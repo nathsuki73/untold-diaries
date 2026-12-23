@@ -385,6 +385,11 @@ textarea::placeholder {
 .skeleton { background: var(--surface-raised); border-radius: .5rem; animation: shimmer 1.5s ease-in-out infinite alternate; }
 @keyframes shimmer { to { opacity: .45; } }
 
+@media (prefers-reduced-motion: no-preference) {
+  .story-card-enter { animation: story-card-enter 280ms ease-out both; }
+}
+@keyframes story-card-enter { from { opacity: 0; } to { opacity: 1; } }
+
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding-block: 1.5rem 2.25rem; }
   .hero img { grid-row: 1; width: min(59vw, 16rem); margin-bottom: 1.5rem; }

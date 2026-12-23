@@ -47,16 +47,16 @@ function StoryCardSkeleton() {
       aria-hidden="true"
       className="flex h-full min-h-[16rem] flex-col rounded-xl border border-line bg-surface p-5 sm:p-6"
     >
-      <div className="h-3 w-8 rounded bg-surface-raised" />
-      <div className="mt-3 h-6 w-2/3 rounded bg-surface-raised" />
+      <div className="skeleton h-3 w-8" />
+      <div className="skeleton mt-3 h-6 w-2/3" />
       <div className="mt-5 space-y-2">
-        <div className="h-3.5 w-full rounded bg-surface-raised" />
-        <div className="h-3.5 w-11/12 rounded bg-surface-raised" />
-        <div className="h-3.5 w-4/5 rounded bg-surface-raised" />
-        <div className="h-3.5 w-2/3 rounded bg-surface-raised" />
+        <div className="skeleton h-3.5 w-full" />
+        <div className="skeleton h-3.5 w-11/12" />
+        <div className="skeleton h-3.5 w-4/5" />
+        <div className="skeleton h-3.5 w-2/3" />
       </div>
       <div className="mt-auto border-t border-line pt-4">
-        <div className="h-3.5 w-20 rounded bg-surface-raised" />
+        <div className="skeleton h-10 w-full" />
       </div>
     </div>
   );
@@ -526,7 +526,7 @@ export default function Browse() {
               {items.map((story) => (
                 <li
                   key={story.id}
-                  className="h-full [contain-intrinsic-size:16rem] [content-visibility:auto]"
+                  className="story-card-enter h-full min-w-0 [contain-intrinsic-size:16rem] [content-visibility:auto]"
                 >
                   <BrowseStoryCard story={story} />
                 </li>

@@ -248,7 +248,7 @@ const ViewClient = () => {
           All stories
         </Link>
 
-        <article className="mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
+        <article className="story-card-enter mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
           <header className="flex items-start justify-between gap-3 [&>div:first-child]:min-w-0">
             {submission.name?.trim() && (
               <div>
@@ -280,9 +280,9 @@ const ViewClient = () => {
               </p>
 
               {submission.tags?.length ? (
-                <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+                <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
                   {submission.tags.map((tag) => (
-                    <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="hover:text-accent hover:underline">
+                    <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="min-w-0 max-w-full hover:text-accent hover:underline">
                       #{tag}
                     </Link>
                   ))}

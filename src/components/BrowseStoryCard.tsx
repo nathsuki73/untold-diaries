@@ -112,8 +112,18 @@ export default function BrowseStoryCard({
         )}
 
         {tags.length > 0 && (
-          <p className="mb-3 flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted">
-            {tags.map((tag) => <span key={tag}>#{tag}</span>)}
+          <p className="mb-3 flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
+            {tags.map((tag) => compact ? (
+              <span key={tag}>#{tag}</span>
+            ) : (
+              <Link
+                key={tag}
+                href={{ pathname: "/submit", query: { tag } }}
+                className="pointer-events-auto min-w-0 max-w-full rounded-sm hover:text-accent hover:underline focus-visible:text-accent focus-visible:underline"
+              >
+                #{tag}
+              </Link>
+            ))}
           </p>
         )}
 
