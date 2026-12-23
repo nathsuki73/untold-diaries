@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import StoryAmbience from "@/components/StoryAmbience";
 import StoryShareButton from "@/components/StoryShareButton";
-import StorySongPreview from "@/components/StorySongPreview";
 
 type Submission = {
   id: number;
@@ -15,6 +14,106 @@ type Submission = {
   from: string;
   track: string;
 };
+
+type SpotifyEmbedController = {
+  iframeElement?: HTMLIFrameElement;
+  addListener: (event: string, handler: () => void) => void;
+  play: () => void;
+  destroy: () => void;
+};
+
+type SpotifyIframeApi = {
+  createController: (
+    element: HTMLElement,
+    options: { width: string; height: number; uri: string },
+    callback: (controller: SpotifyEmbedController) => void
+  ) => void;
+};
+
+type SpotifyWindow = Window & {
+  SpotifyIframeApi?: SpotifyIframeApi;
+  onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
+};
+
+function createAutoplayEmbed(element: HTMLElement, trackId: string) {
+  let disposed = false;
+  let controller: SpotifyEmbedController | null = null;
+  const spotifyWindow = window as SpotifyWindow;
+
+  const create = (api: SpotifyIframeApi) => {
+    if (disposed) return;
+
+    api.createController(
+      element,
+      {
+        width: "100%",
+        height: 352,
+        uri: `spotify:track:${trackId}`,
+      },
+      (created) => {
+        if (disposed) {
+          created.destroy();
+          return;
+        }
+
+        controller = created;
+        const iframe = created.iframeElement;
+        if (iframe) {
+          iframe.title = "Spotify player";
+          iframe.setAttribute("loading", "eager");
+          iframe.setAttribute(
+            "allow",
+            "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+          );
+          iframe.style.borderRadius = "12px";
+          iframe.style.width = "100%";
+        }
+
+        // The embed is ready to stream here, so start it without another click.
+        created.addListener("ready", () => {
+          if (!disposed) created.play();
+        });
+        created.play();
+      }
+    );
+  };
+
+  if (spotifyWindow.SpotifyIframeApi) {
+    create(spotifyWindow.SpotifyIframeApi);
+    return () => {
+      disposed = true;
+      controller?.destroy();
+    };
+  }
+
+  const previous = spotifyWindow.onSpotifyIframeApiReady;
+  const handler = (api: SpotifyIframeApi) => {
+    previous?.(api);
+    spotifyWindow.SpotifyIframeApi = api;
+    create(api);
+  };
+  spotifyWindow.onSpotifyIframeApiReady = handler;
+
+  const scriptId = "spotify-view-iframeapi-script";
+  if (
+    !document.getElementById("spotify-iframeapi-script") &&
+    !document.getElementById(scriptId)
+  ) {
+    const script = document.createElement("script");
+    script.id = scriptId;
+    script.src = "https://open.spotify.com/embed/iframe-api/v1";
+    script.async = true;
+    document.head.appendChild(script);
+  }
+
+  return () => {
+    disposed = true;
+    if (spotifyWindow.onSpotifyIframeApiReady === handler) {
+      spotifyWindow.onSpotifyIframeApiReady = previous;
+    }
+    controller?.destroy();
+  };
+}
 
 function StatusPage({
   title,
@@ -58,6 +157,7 @@ const ViewClient = () => {
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const playerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -87,6 +187,12 @@ const ViewClient = () => {
       cancelled = true;
     };
   }, [id]);
+
+  useEffect(() => {
+    const element = playerRef.current;
+    if (!submission?.track || !element) return;
+    return createAutoplayEmbed(element, submission.track);
+  }, [submission?.track]);
 
   if (!id) {
     return (
@@ -190,7 +296,11 @@ const ViewClient = () => {
             </div>
 
             {submission.track && (
-              <StorySongPreview trackId={submission.track} />
+              <div
+                ref={playerRef}
+                aria-label="Spotify player"
+                className="min-h-[352px] w-full overflow-hidden rounded-xl"
+              />
             )}
           </div>
         </article>
