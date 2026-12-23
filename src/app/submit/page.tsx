@@ -46,6 +46,7 @@ export default function Submit() {
   const [message, setMessage] = useState("");
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
   const [captcha, setCaptcha] = useState("");
+  const [showVerification, setShowVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -60,18 +61,13 @@ export default function Submit() {
     return () => window.removeEventListener("beforeunload", handler);
   }, [message, selectedTrack]);
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
+  const shareStory = async (captchaToken: string) => {
     if (submitting) return;
 
     const story = readStoryCommand(message);
     if (!story) {
       setSubmitError("Write a message and add one group command, like #SPC.");
       document.getElementById("message")?.focus();
-      return;
-    }
-    if (!captcha) {
-      setSubmitError("Complete the verification check to continue.");
       return;
     }
 
@@ -86,7 +82,7 @@ export default function Submit() {
           message: story.message,
           from: "",
           tag: story.tag,
-          captcha,
+          captcha: captchaToken,
           track: selectedTrack ? selectedTrack.track.id : null,
         }),
       });
@@ -105,6 +101,25 @@ export default function Submit() {
       setSubmitError("Couldn’t reach the server. Please try again.");
       setSubmitting(false);
     }
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (submitting) return;
+
+    if (!readStoryCommand(message)) {
+      setSubmitError("Write a message and add one group command, like #SPC.");
+      document.getElementById("message")?.focus();
+      return;
+    }
+
+    if (!captcha) {
+      setSubmitError(null);
+      setShowVerification(true);
+      return;
+    }
+
+    await shareStory(captcha);
   };
 
   return (
@@ -160,19 +175,19 @@ export default function Submit() {
             <SearchBar setSelected={setSelectedTrack} />
           </div>
 
-          <div>
-            <span className="block text-sm font-medium text-ink">
-              Verification
-            </span>
-            <div className="mt-2">
+          {showVerification && !captcha && (
+            <div className="pt-1">
               <Turnstile
                 sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
                 theme={theme}
                 size="flexible"
-                onVerify={(token) => setCaptcha(token)}
+                onVerify={(token) => {
+                  setCaptcha(token);
+                  void shareStory(token);
+                }}
               />
             </div>
-          </div>
+          )}
         </div>
 
         {submitError && (
