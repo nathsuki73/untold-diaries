@@ -124,8 +124,7 @@ export default function Submit() {
         Share a story
       </h1>
       <p className="mt-3 max-w-prose text-base leading-7 text-muted">
-        Leave an anonymous note and pair it with a song. Add a group command
-        like <span className="font-medium text-ink">#SPC</span> in your message.
+        Leave an anonymous note and pair it with a song.
       </p>
 
       <form
@@ -140,11 +139,6 @@ export default function Submit() {
             >
               Message
             </label>
-            <p id="message-hint" className="mt-1 text-xs leading-5 text-muted">
-              Say what you never got to say. Add one #group command (letters,
-              numbers, or hyphens, up to 60 characters); it will group the
-              story and stay out of the published note.
-            </p>
             <textarea
               id="message"
               name="message"
@@ -152,7 +146,6 @@ export default function Submit() {
               maxLength={5000}
               required
               placeholder="Write your message and add #SPC anywhere…"
-              aria-describedby="message-hint"
               className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
@@ -161,16 +154,9 @@ export default function Submit() {
           </div>
 
           <div>
-            <label
-              htmlFor="song"
-              className="block text-sm font-medium text-ink"
-            >
-              Song <span className="font-normal text-muted">(optional)</span>
+            <label htmlFor="song" className="block text-sm font-medium text-ink">
+              Song
             </label>
-            <p id="song-hint" className="mt-1 text-xs leading-5 text-muted">
-              Search for a track, paste a Spotify link, or choose from the top
-              songs in the Philippines.
-            </p>
             <SearchBar setSelected={setSelectedTrack} />
           </div>
 
