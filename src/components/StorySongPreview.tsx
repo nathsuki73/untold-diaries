@@ -24,7 +24,7 @@ export default function StorySongPreview({ trackId }: { trackId: string }) {
     setError(false);
     setTrack(null);
 
-    fetch(`/api/spotify/get?id=${encodeURIComponent(trackId)}`)
+    fetch(`/api/spotify/preview?id=${encodeURIComponent(trackId)}`)
       .then(async (response) => {
         if (!response.ok) throw new Error("Track lookup failed");
         return (await response.json()) as TrackInfo;
