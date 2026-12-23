@@ -160,7 +160,7 @@ export default function Submit() {
               rows={7}
               maxLength={5000}
               required
-              placeholder="Write your message and add #SPC anywhere…"
+              placeholder="Write your note + #tag…"
               className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
