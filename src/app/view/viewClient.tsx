@@ -1,5 +1,6 @@
 "use client";
 
+import StoryLoading from "./loading";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -203,15 +204,7 @@ const ViewClient = () => {
     );
   }
 
-  if (loading) {
-    return (
-      <StatusPage
-        title="Loading story"
-        body="Just a moment…"
-        loading
-      />
-    );
-  }
+  if (loading) return <StoryLoading />;
 
   if (error) {
     return (
@@ -233,7 +226,7 @@ const ViewClient = () => {
 
   const messageLength = submission.message.trim().length;
   const messageSizeClass = messageLength < 120
-    ? "text-xl leading-8 sm:text-2xl sm:leading-9"
+    ? "text-2xl leading-9 sm:text-3xl sm:leading-10"
     : messageLength < 600
       ? "text-lg leading-8 sm:text-xl sm:leading-9"
       : "text-lg leading-8 sm:text-lg sm:leading-8";
@@ -254,8 +247,8 @@ const ViewClient = () => {
           All stories
         </Link>
 
-        <article className="mt-6 rounded-xl border border-line bg-surface p-6 sm:p-10">
-          <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <article className="mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
+          <header className="flex items-start justify-between gap-3 [&>div:first-child]:min-w-0">
             {submission.name?.trim() && (
               <div>
                 <p className="text-sm text-muted">A note for</p>
@@ -268,7 +261,7 @@ const ViewClient = () => {
               </div>
             )}
 
-            <div className="ml-auto self-end sm:self-auto">
+            <div className="ml-auto shrink-0">
               <StoryShareButton
                 storyId={submission.id}
                 recipient={submission.name}
@@ -279,14 +272,14 @@ const ViewClient = () => {
             </div>
           </header>
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
+          <div className={`mt-8 grid grid-cols-1 gap-8 ${submission.track ? "lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start" : ""}`}>
             <div>
               <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSizeClass}`}>
                 {submission.message}
               </p>
 
               {submission.from && (
-                <p className="mt-6 text-sm text-muted">
+                <p className="mt-6 break-words text-sm text-muted">
                   From{" "}
                   <span className="font-medium text-ink">
                     {submission.from}

@@ -318,7 +318,7 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
     </div>
   );
 
-  if (!mounted) return null;
+  if (!mounted) return <div role="status" aria-label="Loading song search" className="skeleton mt-2 h-12" />;
 
   return (
     <div className="mt-2">

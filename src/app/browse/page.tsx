@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
@@ -101,7 +103,7 @@ export default function Browse() {
     const controller = new AbortController();
     const timeout = window.setTimeout(() => {
       const params = new URLSearchParams({ limit: "8" });
-      if (query.trim()) params.set("q", query.trim());
+      if (query.trim()) params.set("q", query.trim().replace(/^#/, ""));
 
       fetch(`/api/tags?${params}`, {
         signal: controller.signal,
@@ -262,6 +264,11 @@ export default function Browse() {
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setTagMenuOpen(false);
+    if (query.trim().startsWith("#")) {
+      startFeed(null, query.trim().slice(1) || null);
+      setQuery("");
+      return;
+    }
     startFeed(query.trim() || null, activeTagRef.current);
   };
 
@@ -320,19 +327,18 @@ export default function Browse() {
       id="main"
       className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
     >
-      <div className="max-w-2xl">
-        <h1 className="font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl">
-          Browse stories
-        </h1>
-        <p className="mt-3 text-base leading-7 text-muted">
-          Search by recipient or browse stories by tag.
-        </p>
-      </div>
+      <header className="page-intro">
+        <div>
+          <h1>Browse <em>stories</em></h1>
+          <p>Search for a name or explore a #tag.</p>
+        </div>
+        <Image src="/kit/record.webp" width={136} height={130} alt="" />
+      </header>
 
       <form
         role="search"
         onSubmit={handleSearch}
-        className="mt-8 flex w-full max-w-xl flex-col gap-2 sm:flex-row"
+        className="mt-5 flex w-full max-w-2xl gap-2"
       >
         <div className="relative min-w-0 flex-1">
           <label htmlFor="story-search" className="sr-only">

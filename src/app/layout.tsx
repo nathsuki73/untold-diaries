@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Newsreader } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import "@/components/carousel/carousel.css";
 
@@ -7,15 +7,21 @@ import NavBar from "@/components/NavBar";
 import Footer from "@/components/Footer";
 import { getMetadataBase } from "@/lib/siteUrl";
 
-const inter = Inter({
+const inter = localFont({
   variable: "--font-inter",
-  subsets: ["latin"],
+  src: [
+    { path: "../../design/Untold-Diaries-Landing-Kit/fonts/Inter_400Regular.ttf", weight: "400" },
+    { path: "../../design/Untold-Diaries-Landing-Kit/fonts/Inter_700Bold.ttf", weight: "700" },
+  ],
   display: "swap",
 });
 
-const newsreader = Newsreader({
+const newsreader = localFont({
   variable: "--font-newsreader",
-  subsets: ["latin"],
+  src: [
+    { path: "../../design/Untold-Diaries-Landing-Kit/fonts/Newsreader.ttf", weight: "200 800" },
+    { path: "../../design/Untold-Diaries-Landing-Kit/fonts/Newsreader-Italic.ttf", weight: "200 800", style: "italic" },
+  ],
   display: "swap",
 });
 
@@ -29,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s · Untold Diaries",
   },
   description: siteDescription,
-  alternates: { canonical: "/" },
+  icons: { icon: "/kit/mark-31.svg" },
   openGraph: {
     type: "website",
     url: "/",

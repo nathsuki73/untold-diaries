@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Send } from "lucide-react";
+import { Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import CatYapper from "@/components/CatYapper";
@@ -203,14 +204,16 @@ function getMessageValidationError(value: string) {
 
 export default function Submit() {
   const router = useRouter();
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
   const [commandSuggestion, setCommandSuggestion] = useState<CommandSuggestion | null>(null);
   const [tagMenu, setTagMenu] = useState<TagMenu | null>(null);
   const [tagSuggestions, setTagSuggestions] = useState<TagSuggestion[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
-  const [captcha, setCaptcha] = useState("");
   const [showVerification, setShowVerification] = useState(false);
+  const [feedback, setFeedback] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
@@ -239,8 +242,9 @@ export default function Submit() {
     });
   };
 
+  const tagQuery = tagMenu?.query;
   useEffect(() => {
-    if (!tagMenu) {
+    if (tagQuery === undefined) {
       setTagSuggestions([]);
       return;
     }
@@ -248,7 +252,7 @@ export default function Submit() {
     let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
-        const params = new URLSearchParams({ limit: "8", q: tagMenu.query });
+        const params = new URLSearchParams({ limit: "8", q: tagQuery });
         const response = await fetch(`/api/tags?${params}`);
         const data = await response.json();
         if (!cancelled) setTagSuggestions(Array.isArray(data.tags) ? data.tags : []);
@@ -261,18 +265,8 @@ export default function Submit() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [tagMenu?.query]);
+  }, [tagQuery]);
 
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (message.trim() || selectedTrack) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [message, selectedTrack]);
 
   const shareStory = async (captchaToken: string) => {
     if (submitting) return;
@@ -289,6 +283,7 @@ export default function Submit() {
       return;
     }
 
+    setShowVerification(false);
     setSubmitting(true);
     setSubmitError(null);
     try {
@@ -314,7 +309,7 @@ export default function Submit() {
         return;
       }
 
-      router.push(`/view?id=${data.id}`);
+      router.replace(`/view?id=${data.id}`);
     } catch {
       setSubmitError("Couldn’t reach the server. Please try again.");
       setSubmitting(false);
@@ -331,13 +326,8 @@ export default function Submit() {
       return;
     }
 
-    if (!captcha) {
-      setSubmitError(null);
-      setShowVerification(true);
-      return;
-    }
-
-    await shareStory(captcha);
+    setSubmitError(null);
+    setShowVerification(true);
   };
 
   const insertMessageCommand = (command: MessageCommand) => {
@@ -373,29 +363,37 @@ export default function Submit() {
     });
   };
 
+  if (submitting) return (
+    <main id="main" className="grid min-h-[65dvh] place-items-center text-center">
+      <div role="status">
+        <div className="delivery">
+          <Image src="/kit/sealed-letter.webp" width={140} height={120} alt="" priority />
+          <Image src="/kit/paper-plane.webp" width={105} height={95} alt="" priority />
+        </div>
+        <p className="font-serif text-3xl">Sharing your story…</p>
+      </div>
+    </main>
+  );
+
   return (
     <main
       id="main"
       className="mx-auto w-full max-w-3xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
     >
-      <Link
-        href="/"
-        className="inline-flex min-h-11 items-center gap-2 text-sm text-muted transition-colors hover:text-ink"
-      >
-        <ArrowLeft size={16} aria-hidden="true" />
-        Back home
-      </Link>
-
-      <h1 className="mt-6 font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl">
-        Share a story
-      </h1>
-      <p className="mt-3 max-w-prose text-base leading-7 text-muted">
-        Leave an anonymous note and pair it with a song.
-      </p>
+      <header className="page-intro">
+        <div>
+          <h1>Share a <em>story</em></h1>
+          <p>Your note will be public. Leave out private details.</p>
+        </div>
+        <div className="writing-set">
+          <Image src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
+          <Image src="/kit/quill.webp" width={114} height={120} alt="" />
+        </div>
+      </header>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-8 rounded-xl border border-line bg-surface p-5 sm:p-7"
+        className="story-form mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7"
       >
         <div className="space-y-5">
           <div>
@@ -408,7 +406,7 @@ export default function Submit() {
             <div className="relative">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-px bottom-0 top-[9px] z-[1] overflow-hidden whitespace-pre-wrap break-words rounded-lg px-3 py-3 text-sm leading-6 text-transparent"
+                className="pointer-events-none absolute inset-x-px bottom-0 top-[9px] z-[1] overflow-hidden whitespace-pre-wrap break-words rounded-lg px-3 py-3 text-base leading-6 text-transparent"
                 style={{ transform: `translateY(-${messageRef.current?.scrollTop ?? 0}px)` }}
               >
                 {renderMessageOverlay(message)}
@@ -416,14 +414,13 @@ export default function Submit() {
               <textarea
                 ref={messageRef}
                 id="message"
-                name="message"
+                disabled={!ready}
                 rows={7}
                 maxLength={MAX_MESSAGE_LENGTH}
                 required
                 placeholder="Write your note. Add #tags to group it (optional)."
                 aria-autocomplete="list"
                 aria-controls={commandSuggestion ? "message-command-list" : tagMenu ? "message-tag-list" : undefined}
-                aria-expanded={Boolean(commandSuggestion || tagMenu)}
                 aria-activedescendant={
                   commandSuggestion
                     ? `message-command-${commandSuggestion.command}`
@@ -431,7 +428,7 @@ export default function Submit() {
                       ? `message-tag-${tagSuggestions[0].key}`
                       : undefined
                 }
-                className="relative z-0 mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                className="relative z-0 mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-base leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 value={message}
                 onBlur={() => {
                   setCommandSuggestion(null);
@@ -546,7 +543,7 @@ export default function Submit() {
                 </div>
               )}
             </div>
-            <CatYapper text={message} />
+            {feedback && <CatYapper text={message} />}
             <p className="mt-1 text-right text-xs text-muted" aria-live="polite">
               {message.length} / {MAX_MESSAGE_LENGTH} characters
             </p>
@@ -559,20 +556,24 @@ export default function Submit() {
             <SearchBar setSelected={setSelectedTrack} />
           </div>
 
-          {showVerification && !captcha && (
+          {showVerification && (
             <div className="pt-1">
               <Turnstile
                 sitekey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
                 theme={theme}
                 size="flexible"
                 onVerify={(token) => {
-                  setCaptcha(token);
                   void shareStory(token);
                 }}
               />
             </div>
           )}
         </div>
+
+        <label className="mt-5 flex items-center gap-2 text-xs leading-5 text-muted">
+          <input type="checkbox" checked={feedback} onChange={e => setFeedback(e.target.checked)} className="size-4 shrink-0 accent-accent" />
+          Send my draft to OpenRouter for AI feedback as I type
+        </label>
 
         {submitError && (
           <p
@@ -585,12 +586,15 @@ export default function Submit() {
 
         <button
           type="submit"
-          disabled={submitting}
+          disabled={!ready}
           className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent-strong px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto"
         >
-          {submitting ? "Sharing…" : "Share story"}
+          Share story
           <Send size={16} aria-hidden="true" />
         </button>
+        <p className="mt-4 text-xs leading-5 text-muted">
+          By sharing, you agree to the <Link className="underline" href="/terms">Terms</Link>. See our <Link className="underline" href="/privacy">Privacy Policy</Link>.
+        </p>
       </form>
     </main>
   );

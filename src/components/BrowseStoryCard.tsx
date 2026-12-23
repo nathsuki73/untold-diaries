@@ -26,7 +26,7 @@ export type BrowseStory = {
 function formatDate(value: string) {
   const parsed = new Date(value);
   if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
     parsed
   );
 }
@@ -34,9 +34,13 @@ function formatDate(value: string) {
 export default function BrowseStoryCard({
   story,
   compact = false,
+  pending = false,
+  duplicate = false,
 }: {
   story: BrowseStory;
   compact?: boolean;
+  pending?: boolean;
+  duplicate?: boolean;
 }) {
   const recipient = story.name?.trim() || "";
   const message = story.message?.trim();
@@ -62,29 +66,30 @@ export default function BrowseStoryCard({
     ? artists || "Artist unavailable"
     : hasTrack
     ? "Spotify details aren’t available"
-    : "This story has no song";
+    : "Just a letter";
 
   return (
-    <article className={`group relative flex h-full flex-col rounded-xl border border-line bg-surface ${compact ? "min-h-[15rem] p-4" : "min-h-[17rem] p-5 sm:p-6"} transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-raised focus-within:border-accent active:scale-[0.995]`}>
+    <article className={`group relative flex h-full flex-col rounded-xl border border-line bg-surface ${compact ? "min-h-[15rem] p-4" : "min-h-[16rem] min-w-0 p-5 sm:p-6"} transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-raised focus-within:border-accent active:scale-[0.995]`}>
       <Link
+        tabIndex={duplicate ? -1 : undefined}
         href={`/view?id=${story.id}`}
         aria-label={recipient ? `Read story for ${recipient}` : "Read anonymous story"}
         className="absolute inset-0 z-0 rounded-xl"
       />
 
-      <div className="pointer-events-none relative z-10 flex h-full flex-col">
+      <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col">
         {recipient && (
           <div className="min-w-0">
             <p className="text-xs text-muted">To</p>
-            <h2 className="mt-1 font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
+            <h2 className="truncate font-serif text-2xl leading-snug text-ink transition-colors group-hover:text-accent">
               {recipient}
             </h2>
           </div>
         )}
 
-        {tags.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {tags.map((tag) => (
+        {!compact && tags.length > 0 && (
+          <div className="mt-3 flex gap-1.5 overflow-hidden">
+            {tags.slice(0, 3).map((tag) => (
               <span key={tag} className="inline-flex max-w-full items-center rounded-md border border-line bg-surface-raised px-2 py-0.5 text-[11px] font-medium leading-5 text-muted">
                 <span className="truncate">#{tag}</span>
               </span>
@@ -92,14 +97,14 @@ export default function BrowseStoryCard({
           </div>
         )}
 
-        {(sender || date) && (
+        {(sender || (!compact && date)) && (
           <div className={`${tags.length ? "mt-2" : "mt-3"} flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted`}>
             {sender && (
-              <p>
+              <p className="truncate">
                 From <span className="font-medium text-ink">{sender}</span>
               </p>
             )}
-            {date && rawDate && (
+            {!compact && date && rawDate && (
               <p>
                 Date{" "}
                 <time dateTime={rawDate} className="font-medium text-ink">
@@ -111,14 +116,17 @@ export default function BrowseStoryCard({
         )}
 
         {message && (
-          <p className={`mt-4 break-words text-ink ${compact ? "line-clamp-2 text-sm leading-6" : "line-clamp-3 text-[15px] leading-7"}`}>
+          <p className={`my-3 [overflow-wrap:anywhere] text-ink ${compact ? "line-clamp-4 text-sm leading-[1.55]" : "line-clamp-3 text-[15px] leading-7"}`}>
             {message}
           </p>
         )}
 
-        <div className="mt-auto border-t border-line pt-4">
+        <div className="mt-auto shrink-0 border-t border-line pt-3">
+          {pending && hasTrack ? <div aria-label="Loading song" className="skeleton h-10" /> : (
           <div className="flex items-center gap-3">
-            {story.trackImage ? (
+            {!hasTrack ? (
+              <img src={`/kit/${["irises", "open-window", "still-water", "high-tide"][story.id % 4]}.webp`} alt="" loading="lazy" className="size-10 rounded-md object-cover" />
+            ) : story.trackImage ? (
               <img
                 src={story.trackImage}
                 alt={`Album art for ${songTitle}`}
@@ -136,7 +144,7 @@ export default function BrowseStoryCard({
             )}
             <div className="min-w-0 flex-1">
               <p
-                className="truncate text-sm font-medium text-ink"
+                className="truncate text-sm font-bold text-ink"
                 title={songTitle}
               >
                 {songTitle}
@@ -145,7 +153,7 @@ export default function BrowseStoryCard({
                 {songArtist}
               </p>
             </div>
-          </div>
+          </div>)}
         </div>
       </div>
     </article>

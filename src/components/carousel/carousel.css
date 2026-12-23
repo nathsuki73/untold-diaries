@@ -46,6 +46,7 @@
   mask-repeat: no-repeat;
 }
 
+.story-carousel-viewport[data-paused="true"] .shelf-row > div,
 .story-carousel-viewport:hover .animate-scroll-left,
 .story-carousel-viewport:hover .animate-scroll-right,
 .story-carousel-viewport:focus-within .animate-scroll-left,
@@ -69,4 +70,16 @@
   .animate-scroll-right {
     animation: none;
   }
+}
+
+.shelf-row { overflow: hidden; }
+.story-carousel-viewport:has(:focus-visible) .shelf-row { overflow-x: auto; }
+.story-carousel-viewport:has(:focus-visible) .shelf-row > div { animation: none; }
+@media (hover: none), (max-width: 760px), (prefers-reduced-motion: reduce) {
+  .shelf-toggle { display: none; }
+  .story-carousel-viewport { mask-image: none; -webkit-mask-image: none; }
+  .shelf-row { overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+  .shelf-row > div { animation: none; will-change: auto; }
+  .diary-card { scroll-snap-align: start; }
+  .diary-card[data-copy="true"] { display: none; }
 }

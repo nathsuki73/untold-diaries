@@ -1,3 +1,4 @@
+import StoryLoading from "./loading";
 import React, { Suspense } from "react";
 import type { Metadata } from "next";
 import ViewClient from "@/app/view/viewClient";
@@ -48,7 +49,7 @@ export async function generateMetadata({
 
 export default function Page() {
   return (
-    <Suspense fallback={<p>Loading...</p>}>
+    <Suspense fallback={<StoryLoading />}>
       <ViewClient />
     </Suspense>
   );

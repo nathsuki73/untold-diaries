@@ -1,78 +1,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Pause, Play } from "lucide-react";
 import BrowseStoryCard from "@/components/BrowseStoryCard";
-import {
-  withTrackInfo,
-  type Submission,
-  type SubmissionWithTrack,
-} from "@/lib/tracks";
+import { withTrackInfo, type Submission, type SubmissionWithTrack } from "@/lib/tracks";
 
-interface CarouselProps {
-  initialItems?: Submission[];
-}
+type Song = Pick<SubmissionWithTrack, "trackArtists" | "trackName" | "trackImage">;
 
-function splitRows(items: SubmissionWithTrack[] = []): SubmissionWithTrack[][] {
-  const row1: SubmissionWithTrack[] = [];
-  const row2: SubmissionWithTrack[] = [];
-
-  items.forEach((item, idx) => {
-    (idx % 2 === 0 ? row1 : row2).push(item);
-  });
-
-  return [
-    [...row1, ...row1, ...row1],
-    [...row2, ...row2, ...row2],
-  ];
-}
-
-const Carousel = ({ initialItems = [] }: CarouselProps) => {
-  const [rows, setRows] = useState<SubmissionWithTrack[][]>(() =>
-    splitRows(initialItems)
-  );
+export default function Carousel({ initialItems }: { initialItems: Submission[] }) {
+  const [paused, setPaused] = useState(false);
+  const [songs, setSongs] = useState<Record<string, Song>>({});
+  const rows = [0, 1].map(parity => initialItems.filter((_, i) => i % 2 === parity));
 
   useEffect(() => {
     let cancelled = false;
-
-    const enrich = async () => {
-      const enriched = await withTrackInfo(initialItems);
-      if (!cancelled) setRows(splitRows(enriched));
-    };
-
-    if (initialItems.some((item) => item.track)) enrich();
-
+    const tracks = [...new Set(initialItems.map(item => item.track).filter((id): id is string => !!id))];
+    async function loadSongs() {
+      while (!cancelled && tracks.length) {
+        const track = tracks.shift()!;
+        const [{ trackName, trackArtists, trackImage }] = await withTrackInfo([{ id: 0, track }]);
+        if (!cancelled) setSongs(previous => ({ ...previous, [track]: { trackName, trackArtists, trackImage } }));
+      }
+    }
+    const timer = setTimeout(() => {
+      for (let i = 0; i < 4; i++) void loadSongs();
+    }, 0);
     return () => {
+      clearTimeout(timer);
       cancelled = true;
     };
   }, [initialItems]);
 
   return (
-    <div
-      className="w-full overflow-hidden"
-      aria-label="Story carousel"
-      role="region"
-    >
-      <div className="story-carousel-viewport space-y-4 overflow-hidden w-full px-4">
-        {rows.map((row, rowIdx) => (
-          <div
-            key={rowIdx}
-            className={`flex w-max will-change-transform ${
-              rowIdx % 2 === 0 ? "animate-scroll-left" : "animate-scroll-right"
-            }`}
-          >
-            {row.map((item, i) => (
-              <div
-                key={`${item.id}-${i}`}
-                className="mr-3 h-[280px] w-[260px] shrink-0 sm:h-[300px] sm:w-[280px]"
-              >
-                <BrowseStoryCard story={item} compact />
-              </div>
-            ))}
+    <div className="relative" role="region" aria-label="Story carousel">
+      <button
+        type="button"
+        className="shelf-toggle absolute -top-16 right-32 grid size-11 place-items-center rounded-full text-muted hover:bg-surface-raised"
+        aria-label={paused ? "Resume stories" : "Pause stories"}
+        onClick={() => setPaused(!paused)}
+      >
+        {paused ? <Play size={16} /> : <Pause size={16} />}
+      </button>
+      <div className="story-carousel-viewport space-y-4 w-full" data-paused={paused}>
+        {rows.map((row, index) => (
+          <div key={index} className="shelf-row">
+            <div className={`flex w-max ${index === 0 ? "animate-scroll-left" : "animate-scroll-right"}`}>
+              {[...row, ...row].map((item, i) => {
+                const song = item.track ? songs[item.track] : undefined;
+                const duplicate = i >= row.length;
+                return (
+                  <div key={i} className="diary-card mr-4" data-copy={duplicate}>
+                    <BrowseStoryCard story={{ ...item, ...song }} compact duplicate={duplicate} pending={!!item.track && !song} />
+                  </div>
+                );
+              })}
+            </div>
           </div>
         ))}
       </div>
     </div>
   );
-};
-
-export default Carousel;
+}
