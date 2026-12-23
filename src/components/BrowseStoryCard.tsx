@@ -30,8 +30,14 @@ function formatDate(value: string) {
   );
 }
 
-export default function BrowseStoryCard({ story }: { story: BrowseStory }) {
-  const recipient = story.name?.trim() || "Someone";
+export default function BrowseStoryCard({
+  story,
+  compact = false,
+}: {
+  story: BrowseStory;
+  compact?: boolean;
+}) {
+  const recipient = story.name?.trim() || "";
   const message = story.message?.trim();
   const sender = story.from?.trim();
   const rawDate =
@@ -58,20 +64,22 @@ export default function BrowseStoryCard({ story }: { story: BrowseStory }) {
     : "This story has no song";
 
   return (
-    <article className="group relative flex h-full min-h-[20rem] flex-col rounded-xl border border-line bg-surface p-5 transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-raised focus-within:border-accent active:scale-[0.995] sm:p-6">
+    <article className={`group relative flex h-full flex-col rounded-xl border border-line bg-surface ${compact ? "min-h-[15rem] p-4" : "min-h-[17rem] p-5 sm:p-6"} transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-raised focus-within:border-accent active:scale-[0.995]`}>
       <Link
         href={`/view?id=${story.id}`}
-        aria-label={`Read story for ${recipient}`}
+        aria-label={recipient ? `Read story for ${recipient}` : "Read anonymous story"}
         className="absolute inset-0 z-0 rounded-xl"
       />
 
       <div className="pointer-events-none relative z-10 flex h-full flex-col">
-        <div className="min-w-0">
-          <p className="text-xs text-muted">To</p>
-          <h2 className="mt-1 font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
-            {recipient}
-          </h2>
-        </div>
+        {recipient && (
+          <div className="min-w-0">
+            <p className="text-xs text-muted">To</p>
+            <h2 className="mt-1 font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
+              {recipient}
+            </h2>
+          </div>
+        )}
 
         {tag && (
           <p className="mt-3">
@@ -100,7 +108,7 @@ export default function BrowseStoryCard({ story }: { story: BrowseStory }) {
         )}
 
         {message && (
-          <p className="mt-4 line-clamp-3 break-words text-[15px] leading-7 text-ink">
+          <p className={`mt-4 break-words text-ink ${compact ? "line-clamp-2 text-sm leading-6" : "line-clamp-3 text-[15px] leading-7"}`}>
             {message}
           </p>
         )}
@@ -113,12 +121,12 @@ export default function BrowseStoryCard({ story }: { story: BrowseStory }) {
                 alt={`Album art for ${songTitle}`}
                 loading="lazy"
                 decoding="async"
-                className="h-11 w-11 shrink-0 rounded-md border border-line object-cover"
+                className={`${compact ? "h-9 w-9" : "h-11 w-11"} shrink-0 rounded-md border border-line object-cover`}
               />
             ) : (
               <span
                 aria-hidden="true"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-line bg-surface-raised text-muted"
+                className={`inline-flex ${compact ? "h-9 w-9" : "h-11 w-11"} shrink-0 items-center justify-center rounded-md border border-line bg-surface-raised text-muted`}
               >
                 <Music2 size={18} />
               </span>

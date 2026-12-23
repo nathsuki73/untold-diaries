@@ -63,9 +63,9 @@ const Carousel = ({ initialItems = [] }: CarouselProps) => {
             {row.map((item, i) => (
               <div
                 key={`${item.id}-${i}`}
-                className="mr-4 h-[364px] w-[322px] shrink-0"
+                className="mr-3 h-[280px] w-[260px] shrink-0 sm:h-[300px] sm:w-[280px]"
               >
-                <BrowseStoryCard story={item} />
+                <BrowseStoryCard story={item} compact />
               </div>
             ))}
           </div>

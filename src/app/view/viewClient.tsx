@@ -144,13 +144,21 @@ const ViewClient = () => {
         <article className="mt-6 rounded-xl border border-line bg-surface p-6 sm:p-10">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <p className="text-sm text-muted">A note for</p>
-              <h1
-                id="story-title"
-                className="mt-1 break-words font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl"
-              >
-                {submission.name || "Someone"}
-              </h1>
+              {submission.name?.trim() ? (
+                <>
+                  <p className="text-sm text-muted">A note for</p>
+                  <h1
+                    id="story-title"
+                    className="mt-1 break-words font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl"
+                  >
+                    {submission.name}
+                  </h1>
+                </>
+              ) : (
+                <h1 id="story-title" className="font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl">
+                  An untold note
+                </h1>
+              )}
               <p className="mt-3 text-sm leading-6 text-muted">
                 A song and a message someone thought you might appreciate.
               </p>

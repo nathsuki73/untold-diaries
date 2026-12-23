@@ -47,9 +47,9 @@ export async function POST(req: NextRequest) {
   const captcha = text(body.captcha);
   const tag = normalizeTag(body.tag);
 
-  if (!name || !message)
+  if (!message)
     return NextResponse.json(
-      { error: "Please fill in the recipient and the message." },
+      { error: "Please add a message." },
       { status: 400 }
     );
   if (!tag)

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { ArrowLeft, Send } from "lucide-react";
 import Turnstile from "react-turnstile";
@@ -26,29 +26,66 @@ type OptionType = {
   track: Track;
 };
 
-function readStoryCommand(value: string) {
-  const matches = [...value.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,60})(?=\s|$)/gu)];
-  if (matches.length !== 1) return null;
+type MessageCommand = "to" | "from";
 
-  const match = matches[0];
-  const commandStart = match.index! + match[0].indexOf("#");
-  const commandEnd = commandStart + match[0].trimStart().length;
-  const tag = normalizeTag(match[1]);
-  const message = `${value.slice(0, commandStart)} ${value.slice(commandEnd)}`
-    .replace(/\s+/g, " ")
-    .trim();
+type CommandSuggestion = {
+  start: number;
+  end: number;
+  command: MessageCommand;
+};
 
-  return tag && message ? { tag, message } : null;
+function getCommandSuggestion(value: string, caret: number): CommandSuggestion | null {
+  const beforeCaret = value.slice(0, caret);
+  const token = beforeCaret.match(/(?:^|\s)(\S+)$/)?.[1]?.toLowerCase();
+  if (token !== "to" && token !== "from") return null;
+
+  return {
+    start: caret - token.length,
+    end: caret,
+    command: token,
+  };
+}
+
+function readStoryCommands(value: string) {
+  const tagMatches = [...value.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,60})(?=\s|$)/gu)];
+  if (tagMatches.length !== 1) return null;
+
+  const tagMatch = tagMatches[0];
+  const tagStart = tagMatch.index! + tagMatch[0].indexOf("#");
+  const tagEnd = tagStart + tagMatch[0].trimStart().length;
+  const tag = normalizeTag(tagMatch[1]);
+  const spans = [{ start: tagStart, end: tagEnd }];
+  const metadata: { to?: string; from?: string } = {};
+
+  for (const match of value.matchAll(/(?:^|\s)(to|from):(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)) {
+    const start = match.index! + match[0].indexOf(match[1]);
+    const end = match.index! + match[0].length;
+    const command = match[1].toLowerCase() as MessageCommand;
+    metadata[command] = (match[2] ?? match[3] ?? "").trim();
+    spans.push({ start, end });
+  }
+
+  let message = value;
+  for (const span of spans.sort((left, right) => right.start - left.start)) {
+    message = `${message.slice(0, span.start)} ${message.slice(span.end)}`;
+  }
+  message = message.replace(/\s+/g, " ").trim();
+
+  return tag && message
+    ? { tag, message, to: metadata.to ?? "", from: metadata.from ?? "" }
+    : null;
 }
 
 export default function Submit() {
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
+  const [commandSuggestion, setCommandSuggestion] = useState<CommandSuggestion | null>(null);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
   const [captcha, setCaptcha] = useState("");
   const [showVerification, setShowVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
@@ -64,9 +101,14 @@ export default function Submit() {
   const shareStory = async (captchaToken: string) => {
     if (submitting) return;
 
-    const story = readStoryCommand(message);
+    const story = readStoryCommands(message);
     if (!story) {
-      setSubmitError("Write a message and add one group command, like #SPC.");
+      setSubmitError("Write a message and add one group tag, like #SPC.");
+      document.getElementById("message")?.focus();
+      return;
+    }
+    if (story.to.length > 100 || story.from.length > 100) {
+      setSubmitError("Names in to: and from: commands can be up to 100 characters.");
       document.getElementById("message")?.focus();
       return;
     }
@@ -78,9 +120,9 @@ export default function Submit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: "Someone",
+          name: story.to,
           message: story.message,
-          from: "",
+          from: story.from,
           tag: story.tag,
           captcha: captchaToken,
           track: selectedTrack ? selectedTrack.track.id : null,
@@ -107,8 +149,8 @@ export default function Submit() {
     e.preventDefault();
     if (submitting) return;
 
-    if (!readStoryCommand(message)) {
-      setSubmitError("Write a message and add one group command, like #SPC.");
+    if (!readStoryCommands(message)) {
+      setSubmitError("Write a message and add one group tag, like #SPC.");
       document.getElementById("message")?.focus();
       return;
     }
@@ -120,6 +162,24 @@ export default function Submit() {
     }
 
     await shareStory(captcha);
+  };
+
+  const insertMessageCommand = (command: MessageCommand) => {
+    if (!commandSuggestion) return;
+
+    const before = message.slice(0, commandSuggestion.start);
+    const after = message.slice(commandSuggestion.end);
+    const separator = after && /^\s/.test(after) ? "" : " ";
+    const insertion = `${command}:${separator}`;
+    const nextMessage = `${before}${insertion}${after}`;
+    const nextCaret = before.length + insertion.length;
+
+    setMessage(nextMessage);
+    setCommandSuggestion(null);
+    requestAnimationFrame(() => {
+      messageRef.current?.focus();
+      messageRef.current?.setSelectionRange(nextCaret, nextCaret);
+    });
   };
 
   return (
@@ -154,17 +214,66 @@ export default function Submit() {
             >
               Message
             </label>
-            <textarea
-              id="message"
-              name="message"
-              rows={7}
-              maxLength={5000}
-              required
-              placeholder="Write your note, then add #group-name"
-              className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
-              value={message}
-              onChange={(e) => setMessage(e.target.value)}
-            />
+            <div className="relative">
+              <textarea
+                ref={messageRef}
+                id="message"
+                name="message"
+                rows={7}
+                maxLength={5000}
+                required
+                placeholder="Write your note, then add #group-name"
+                aria-autocomplete="list"
+                aria-controls={commandSuggestion ? "message-command-list" : undefined}
+                aria-expanded={Boolean(commandSuggestion)}
+                aria-activedescendant={
+                  commandSuggestion ? `message-command-${commandSuggestion.command}` : undefined
+                }
+                className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                value={message}
+                onBlur={() => setCommandSuggestion(null)}
+                onChange={(event) => {
+                  const nextMessage = event.target.value;
+                  setMessage(nextMessage);
+                  setCommandSuggestion(
+                    getCommandSuggestion(nextMessage, event.currentTarget.selectionStart)
+                  );
+                }}
+                onKeyDown={(event) => {
+                  if (!commandSuggestion) return;
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setCommandSuggestion(null);
+                  } else if (event.key === "Enter" || event.key === "Tab") {
+                    event.preventDefault();
+                    insertMessageCommand(commandSuggestion.command);
+                  }
+                }}
+              />
+              {commandSuggestion && (
+                <div
+                  id="message-command-list"
+                  role="listbox"
+                  aria-label="Message commands"
+                  className="mt-2 w-64 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg"
+                >
+                <button
+                  id={`message-command-${commandSuggestion.command}`}
+                  type="button"
+                  role="option"
+                  aria-selected="true"
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => insertMessageCommand(commandSuggestion.command)}
+                  className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none"
+                >
+                  <span className="font-medium">{commandSuggestion.command}:</span>
+                  <span className="text-xs text-muted">
+                    {commandSuggestion.command === "to" ? "Recipient" : "Sender"}
+                  </span>
+                </button>
+                </div>
+              )}
+            </div>
             <CatYapper text={message} />
           </div>
 
