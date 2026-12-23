@@ -125,6 +125,13 @@ const ViewClient = () => {
     );
   }
 
+  const messageLength = submission.message.trim().length;
+  const messageSizeClass = messageLength < 120
+    ? "text-xl leading-8 sm:text-2xl sm:leading-9"
+    : messageLength < 600
+      ? "text-lg leading-8 sm:text-xl sm:leading-9"
+      : "text-lg leading-8 sm:text-lg sm:leading-8";
+
   return (
     <main
       id="main"
@@ -143,41 +150,32 @@ const ViewClient = () => {
 
         <article className="mt-6 rounded-xl border border-line bg-surface p-6 sm:p-10">
           <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              {submission.name?.trim() ? (
-                <>
-                  <p className="text-sm text-muted">A note for</p>
-                  <h1
-                    id="story-title"
-                    className="mt-1 break-words font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl"
-                  >
-                    {submission.name}
-                  </h1>
-                </>
-              ) : (
-                <h1 id="story-title" className="font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl">
-                  An untold note
+            {submission.name?.trim() && (
+              <div>
+                <p className="text-sm text-muted">A note for</p>
+                <h1
+                  id="story-title"
+                  className="mt-1 break-words font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl"
+                >
+                  {submission.name}
                 </h1>
-              )}
-              <p className="mt-3 text-sm leading-6 text-muted">
-                {submission.track
-                  ? "A note shared through Untold Diaries, paired with a song."
-                  : "A note shared through Untold Diaries."}
-              </p>
-            </div>
+              </div>
+            )}
 
-            <StoryShareButton
-              storyId={submission.id}
-              recipient={submission.name}
-              message={submission.message}
-              sender={submission.from}
-              track={submission.track}
-            />
+            <div className="ml-auto self-end sm:self-auto">
+              <StoryShareButton
+                storyId={submission.id}
+                recipient={submission.name}
+                message={submission.message}
+                sender={submission.from}
+                track={submission.track}
+              />
+            </div>
           </header>
 
           <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start">
             <div>
-              <p className="whitespace-pre-wrap break-words font-serif text-lg leading-8 text-ink">
+              <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSizeClass}`}>
                 {submission.message}
               </p>
 
