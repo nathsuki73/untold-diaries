@@ -343,7 +343,7 @@ textarea::placeholder {
 }
 
 .brand-mark { background: center / contain no-repeat url(/kit/mark-31.svg); }
-[data-theme="dark"] .brand-mark { background-image: url(/kit/mark-31-dark.svg); }
+[data-theme="dark"] .brand-mark { background-image: url(/untold-diaries-logo-dark.webp); }
 
 .hero, .invitation {
   display: grid;
