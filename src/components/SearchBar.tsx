@@ -248,9 +248,12 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
       return;
     }
 
-    // Keep selection separate from preview playback. A preview started from
-    // the results list should stop when the user commits a song selection.
-    pausePreview();
+    // Selecting an option starts its preview. If that exact song is already
+    // playing, leave it alone so selection never interrupts it.
+    const playback = getPreviewPlaybackSnapshot();
+    if (!(playback.trackId === option.track.id && playback.isPlaying)) {
+      void togglePreview(option.track.id);
+    }
   };
 
   const handleInputChange = (_value: string, actionMeta: { action: string }) => {
@@ -258,7 +261,8 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
   };
 
   const customSingleValue = ({ data }: any) => (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="flex h-7 min-w-0 items-center gap-2">
+      <PreviewButton track={data.track} compact />
       {data.track.image && (
         <img
           src={data.track.image}
@@ -364,7 +368,9 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
         styles={{
           control: (base, state) => ({
             ...base,
-            minHeight: 44,
+            height: 48,
+            minHeight: 48,
+            alignItems: "center",
             backgroundColor: "var(--surface-raised)",
             borderColor: state.isFocused ? "var(--accent)" : "var(--line)",
             borderRadius: 8,
@@ -380,10 +386,21 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
           }),
           valueContainer: (base) => ({
             ...base,
-            padding: "2px 12px",
+            height: 48,
+            minHeight: 48,
+            display: "flex",
+            flexWrap: "nowrap",
+            alignItems: "center",
+            padding: "0 12px",
           }),
           singleValue: (base) => ({
             ...base,
+            top: "50%",
+            transform: "translateY(-50%)",
+            display: "flex",
+            alignItems: "center",
+            margin: 0,
+            lineHeight: 1.25,
             color: "var(--ink)",
           }),
           input: (base) => ({
