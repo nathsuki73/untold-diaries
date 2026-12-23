@@ -20,6 +20,7 @@ export type BrowseStory = {
   trackImage?: string;
   tag?: string | null;
   tag_key?: string | null;
+  tags?: string[];
 };
 
 function formatDate(value: string) {
@@ -47,7 +48,7 @@ export default function BrowseStoryCard({
     story.date ??
     null;
   const date = rawDate ? formatDate(rawDate) : null;
-  const tag = story.tag?.trim();
+  const tags = story.tags?.length ? story.tags : story.tag?.trim() ? [story.tag.trim()] : [];
 
   const hasTrack = Boolean(story.track);
   const hasTrackInfo = Boolean(story.trackName);
@@ -81,16 +82,18 @@ export default function BrowseStoryCard({
           </div>
         )}
 
-        {tag && (
-          <p className="mt-3">
-            <span className="inline-flex max-w-full items-center rounded-md border border-line bg-surface-raised px-2 py-0.5 text-[11px] font-medium leading-5 text-muted">
-              <span className="truncate">{tag}</span>
-            </span>
-          </p>
+        {tags.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {tags.map((tag) => (
+              <span key={tag} className="inline-flex max-w-full items-center rounded-md border border-line bg-surface-raised px-2 py-0.5 text-[11px] font-medium leading-5 text-muted">
+                <span className="truncate">#{tag}</span>
+              </span>
+            ))}
+          </div>
         )}
 
         {(sender || date) && (
-          <div className={`${tag ? "mt-2" : "mt-3"} flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted`}>
+          <div className={`${tags.length ? "mt-2" : "mt-3"} flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted`}>
             {sender && (
               <p>
                 From <span className="font-medium text-ink">{sender}</span>

@@ -15,6 +15,7 @@ export interface SubmissionSummary {
   track: string | null;
   tag: string | null;
   tag_key: string | null;
+  tags: string[];
 }
 
 export type SubmissionDetails = SubmissionSummary;
@@ -24,8 +25,7 @@ export interface NewSubmission {
   message: string;
   from: string | null;
   track: string | null;
-  tag: string;
-  tagKey: string;
+  tags: Array<{ tag: string; key: string }>;
 }
 
 export interface PaginatedSubmissions {
@@ -40,18 +40,35 @@ function summaryColumns(expressions: TagExpressions | null) {
   const tagColumns = expressions
     ? `${expressions.tag} AS tag, ${expressions.key} AS tag_key`
     : `NULL AS tag, NULL AS tag_key`;
-  return `id, name, message, "from", track, ${tagColumns}`;
+  const tagsColumn = expressions?.hasManyTable
+    ? `(SELECT json_group_array(st.tag) FROM submission_tags st WHERE st.submission_id = submissions.id) AS tags`
+    : `NULL AS tags`;
+  return `id, name, message, "from", track, ${tagColumns}, ${tagsColumn}`;
+}
+
+function readTags(value: unknown, legacyTag: string | null) {
+  if (typeof value === "string") {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (Array.isArray(parsed)) return parsed.filter((tag): tag is string => typeof tag === "string");
+    } catch {
+      // Older rows are represented by the existing single tag column.
+    }
+  }
+  return legacyTag ? [legacyTag] : [];
 }
 
 function toSummary(row: Row): SubmissionSummary {
+  const tag = normalizeTag(row.tag);
   return {
     id: Number(row.id),
     name: String(row.name ?? ""),
     message: String(row.message ?? ""),
     from: row.from ? String(row.from) : null,
     track: row.track ? String(row.track) : null,
-    tag: normalizeTag(row.tag),
+    tag,
     tag_key: row.tag_key ? String(row.tag_key).toLowerCase() : null,
+    tags: readTags(row.tags, tag),
   };
 }
 
@@ -75,7 +92,9 @@ function tagFilter(expressions: TagExpressions | null, tag?: string | null) {
   const key = tagKey(normalizeTag(tag) ?? "");
   if (!key) return { clause: "1 = 0", args: [] };
   if (!expressions) return { clause: "1 = 0", args: [] };
-  return { clause: `${expressions.key} = ?`, args: [key] };
+  return expressions.hasManyTable
+    ? { clause: "EXISTS (SELECT 1 FROM submission_tags st WHERE st.submission_id = submissions.id AND st.tag_key = ?)", args: [key] }
+    : { clause: `${expressions.key} = ?`, args: [key] };
 }
 
 export async function listSubmissions(
@@ -169,7 +188,16 @@ export async function createSubmission(
   data: NewSubmission
 ): Promise<number> {
   const expressions = await getTagExpressions();
-  if (!expressions) throw new TagStorageUnavailableError();
+  if (!expressions) {
+    if (data.tags.length) throw new TagStorageUnavailableError();
+
+    const result = await getDb().execute({
+      sql: `INSERT INTO submissions (name, message, "from", track) VALUES (?, ?, ?, ?)`,
+      args: [data.name, data.message, data.from, data.track],
+    });
+    return Number(result.lastInsertRowid);
+  }
+  if (data.tags.length > 1 && !expressions.hasManyTable) throw new TagStorageUnavailableError();
 
   const columns = `name, message, "from", track, tag`;
   const placeholders = `?, ?, ?, ?, ?`;
@@ -178,19 +206,37 @@ export async function createSubmission(
     data.message,
     data.from,
     data.track,
-    data.tag,
+    data.tags[0]?.tag ?? null,
   ];
 
   if (expressions.hasKeyColumn) {
     const insert = `INSERT INTO submissions (${columns}, tag_key)
                     VALUES (${placeholders}, ?)`;
-    const result = await getDb().execute({ sql: insert, args: [...args, data.tagKey] });
-    return Number(result.lastInsertRowid);
+    const result = await getDb().execute({ sql: insert, args: [...args, data.tags[0]?.key ?? null] });
+    const id = Number(result.lastInsertRowid);
+    if (expressions.hasManyTable) {
+      for (const tag of data.tags) {
+        await getDb().execute({
+          sql: "INSERT OR IGNORE INTO submission_tags (submission_id, tag, tag_key) VALUES (?, ?, ?)",
+          args: [id, tag.tag, tag.key],
+        });
+      }
+    }
+    return id;
   }
 
   const result = await getDb().execute({
     sql: `INSERT INTO submissions (${columns}) VALUES (${placeholders})`,
     args,
   });
-  return Number(result.lastInsertRowid);
+  const id = Number(result.lastInsertRowid);
+  if (expressions.hasManyTable) {
+    for (const tag of data.tags) {
+      await getDb().execute({
+        sql: "INSERT OR IGNORE INTO submission_tags (submission_id, tag, tag_key) VALUES (?, ?, ?)",
+        args: [id, tag.tag, tag.key],
+      });
+    }
+  }
+  return id;
 }

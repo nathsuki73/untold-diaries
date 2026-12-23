@@ -27,6 +27,7 @@ type OptionType = {
 };
 
 type MessageCommand = "to" | "from";
+const MAX_MESSAGE_LENGTH = 5000;
 
 type CommandSuggestion = {
   start: number;
@@ -35,6 +36,9 @@ type CommandSuggestion = {
   left: number;
   top: number;
 };
+
+type TagSuggestion = { key: string; tag: string; count: number };
+type TagMenu = { start: number; end: number; query: string; left: number; top: number };
 
 function getCommandSuggestion(value: string, caret: number): Omit<CommandSuggestion, "left" | "top"> | null {
   const beforeCaret = value.slice(0, caret);
@@ -117,7 +121,7 @@ function getCaretPosition(textarea: HTMLTextAreaElement, index: number) {
 }
 
 function renderMessageOverlay(value: string) {
-  const commandPattern = /\b(?:to|from):(?=\s|$)/giu;
+  const commandPattern = /\b(?:to|from):(?=\s|$)|#[\p{L}\p{N}_-]{1,60}(?=\s|$)/giu;
   const pieces: React.ReactNode[] = [];
   let lastIndex = 0;
 
@@ -141,13 +145,14 @@ function renderMessageOverlay(value: string) {
 
 function readStoryCommands(value: string) {
   const tagMatches = [...value.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,60})(?=\s|$)/gu)];
-  if (tagMatches.length !== 1) return null;
-
-  const tagMatch = tagMatches[0];
-  const tagStart = tagMatch.index! + tagMatch[0].indexOf("#");
-  const tagEnd = tagStart + tagMatch[0].trimStart().length;
-  const tag = normalizeTag(tagMatch[1]);
-  const spans = [{ start: tagStart, end: tagEnd }];
+  const tags = [...new Map(tagMatches.map((match) => {
+    const tag = normalizeTag(match[1]);
+    return [tag?.toLowerCase() ?? "", tag];
+  }).filter((entry): entry is [string, string] => Boolean(entry[0] && entry[1]))).values()];
+  const spans = tagMatches.map((match) => {
+    const start = match.index! + match[0].indexOf("#");
+    return { start, end: start + match[0].trimStart().length };
+  });
   const metadata: { to?: string; from?: string } = {};
 
   const commandMatches = [...value.matchAll(/(?:^|\s)(to|from):\s*(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)];
@@ -175,8 +180,8 @@ function readStoryCommands(value: string) {
   }
   message = message.replace(/\s+/g, " ").trim();
 
-  return tag && message
-    ? { tag, message, to: metadata.to ?? "", from: metadata.from ?? "" }
+  return message
+    ? { tags, message, to: metadata.to ?? "", from: metadata.from ?? "" }
     : null;
 }
 
@@ -192,13 +197,15 @@ function getMessageValidationError(value: string) {
   if (counts.to > 1 || counts.from > 1) {
     return "Use only one to: command and one from: command.";
   }
-  return "Write a message and add one group tag, like #SPC.";
+  return "Write a message.";
 }
 
 export default function Submit() {
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
   const [commandSuggestion, setCommandSuggestion] = useState<CommandSuggestion | null>(null);
+  const [tagMenu, setTagMenu] = useState<TagMenu | null>(null);
+  const [tagSuggestions, setTagSuggestions] = useState<TagSuggestion[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
   const [captcha, setCaptcha] = useState("");
   const [showVerification, setShowVerification] = useState(false);
@@ -207,6 +214,17 @@ export default function Submit() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
 
   const updateCommandSuggestion = (value: string, caret: number) => {
+    const beforeCaret = value.slice(0, caret);
+    const tagMatch = beforeCaret.match(/(?:^|\s)(#[\p{L}\p{N}_-]{0,60})$/u);
+    if (tagMatch && messageRef.current) {
+      const start = caret - tagMatch[1].length;
+      const position = getCaretPosition(messageRef.current, start);
+      setCommandSuggestion(null);
+      setTagMenu({ start, end: caret, query: tagMatch[1].slice(1), ...position });
+      return;
+    }
+
+    setTagMenu(null);
     const suggestion = getCommandSuggestion(value, caret);
     if (!suggestion || !messageRef.current) {
       setCommandSuggestion(null);
@@ -218,6 +236,30 @@ export default function Submit() {
       ...getCaretPosition(messageRef.current, suggestion.start),
     });
   };
+
+  useEffect(() => {
+    if (!tagMenu) {
+      setTagSuggestions([]);
+      return;
+    }
+
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ limit: "8", q: tagMenu.query });
+        const response = await fetch(`/api/tags?${params}`);
+        const data = await response.json();
+        if (!cancelled) setTagSuggestions(Array.isArray(data.tags) ? data.tags : []);
+      } catch {
+        if (!cancelled) setTagSuggestions([]);
+      }
+    }, 120);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [tagMenu?.query]);
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
@@ -255,7 +297,7 @@ export default function Submit() {
           name: story.to,
           message: story.message,
           from: story.from,
-          tag: story.tag,
+          tags: story.tags,
           captcha: captchaToken,
           track: selectedTrack ? selectedTrack.track.id : null,
         }),
@@ -314,6 +356,21 @@ export default function Submit() {
     });
   };
 
+  const insertTag = (tag: string) => {
+    if (!tagMenu) return;
+    const before = message.slice(0, tagMenu.start);
+    const after = message.slice(tagMenu.end);
+    const insertion = `#${tag} `;
+    const nextMessage = `${before}${insertion}${after}`;
+    const nextCaret = before.length + insertion.length;
+    setMessage(nextMessage);
+    setTagMenu(null);
+    requestAnimationFrame(() => {
+      messageRef.current?.focus();
+      messageRef.current?.setSelectionRange(nextCaret, nextCaret);
+    });
+  };
+
   return (
     <main
       id="main"
@@ -359,18 +416,25 @@ export default function Submit() {
                 id="message"
                 name="message"
                 rows={7}
-                maxLength={5000}
+                maxLength={MAX_MESSAGE_LENGTH}
                 required
-                placeholder="Write your note, then add #group-name"
+                placeholder="Write your note. Add #tags to group it (optional)."
                 aria-autocomplete="list"
-                aria-controls={commandSuggestion ? "message-command-list" : undefined}
-                aria-expanded={Boolean(commandSuggestion)}
+                aria-controls={commandSuggestion ? "message-command-list" : tagMenu ? "message-tag-list" : undefined}
+                aria-expanded={Boolean(commandSuggestion || tagMenu)}
                 aria-activedescendant={
-                  commandSuggestion ? `message-command-${commandSuggestion.command}` : undefined
+                  commandSuggestion
+                    ? `message-command-${commandSuggestion.command}`
+                    : tagMenu && tagSuggestions.length
+                      ? `message-tag-${tagSuggestions[0].key}`
+                      : undefined
                 }
                 className="relative z-0 mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 value={message}
-                onBlur={() => setCommandSuggestion(null)}
+                onBlur={() => {
+                  setCommandSuggestion(null);
+                  setTagMenu(null);
+                }}
                 onChange={(event) => {
                   const normalized = removeDuplicateCommands(
                     event.target.value,
@@ -394,13 +458,20 @@ export default function Submit() {
                   }
                 }}
                 onKeyDown={(event) => {
-                  if (!commandSuggestion) return;
+                  if (!commandSuggestion && !tagMenu) return;
                   if (event.key === "Escape") {
                     event.preventDefault();
                     setCommandSuggestion(null);
-                  } else if (event.key === "Enter" || event.key === "Tab") {
+                    setTagMenu(null);
+                  } else if (commandSuggestion && (event.key === "Enter" || event.key === "Tab")) {
                     event.preventDefault();
                     insertMessageCommand(commandSuggestion.command);
+                  } else if (tagMenu && (event.key === "Enter" || event.key === "Tab")) {
+                    event.preventDefault();
+                    const exactMatch = tagSuggestions.find(
+                      (suggestion) => suggestion.tag.toLowerCase() === tagMenu.query.toLowerCase()
+                    );
+                    insertTag(exactMatch?.tag ?? tagMenu.query);
                   }
                 }}
               />
@@ -428,8 +499,55 @@ export default function Submit() {
                 </button>
                 </div>
               )}
+              {tagMenu && (
+                <div
+                  id="message-tag-list"
+                  role="listbox"
+                  aria-label={tagMenu.query ? "Matching tags" : "Popular tags"}
+                  className="fixed z-50 w-64 overflow-hidden rounded-xl border border-line bg-surface p-1 shadow-lg"
+                  style={{ left: tagMenu.left, top: tagMenu.top }}
+                >
+                  {tagSuggestions.map((suggestion, index) => (
+                    <button
+                      id={`message-tag-${suggestion.key}`}
+                      key={suggestion.key}
+                      type="button"
+                      role="option"
+                      aria-selected={index === 0}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => insertTag(suggestion.tag)}
+                      className="flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-sm text-ink hover:bg-surface-raised focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                    >
+                      <span className="truncate">#{suggestion.tag}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted">
+                        {suggestion.count}
+                      </span>
+                    </button>
+                  ))}
+                  {tagMenu.query && normalizeTag(tagMenu.query) && !tagSuggestions.some(
+                    (suggestion) => suggestion.tag.toLowerCase() === tagMenu.query.toLowerCase()
+                  ) && (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={tagSuggestions.length === 0}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => insertTag(tagMenu.query)}
+                      className="flex min-h-10 w-full items-center rounded-lg px-3 text-left text-sm text-ink hover:bg-surface-raised focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent"
+                    >
+                      Create #{tagMenu.query}
+                    </button>
+                  )}
+                  {!tagSuggestions.length && !tagMenu.query && (
+                    <p className="px-3 py-2 text-sm text-muted">No tags yet</p>
+                  )}
+                </div>
+              )}
             </div>
             <CatYapper text={message} />
+            <p className="mt-1 text-right text-xs text-muted" aria-live="polite">
+              {message.length} / {MAX_MESSAGE_LENGTH} characters
+            </p>
           </div>
 
           <div>

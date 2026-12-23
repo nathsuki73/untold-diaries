@@ -19,6 +19,7 @@ export type TagExpressions = {
   tag: string;
   key: string;
   hasKeyColumn: boolean;
+  hasManyTable: boolean;
 };
 
 /**
@@ -30,10 +31,16 @@ export async function getTagExpressions(): Promise<TagExpressions | null> {
   const columns = new Set(result.rows.map((row) => String(row.name)));
   if (!columns.has("tag")) return null;
 
+  const multiTagTable = await getDb().execute({
+    sql: "SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = 'submission_tags' LIMIT 1",
+    args: [],
+  });
+
   return {
     tag: "tag",
     key: columns.has("tag_key") ? "tag_key" : "LOWER(tag)",
     hasKeyColumn: columns.has("tag_key"),
+    hasManyTable: multiTagTable.rows.length > 0,
   };
 }
 
@@ -72,15 +79,25 @@ export async function listPopularTags(
 
   args.push(Math.max(1, Math.min(20, limit)));
 
-  const result = await getDb().execute({
-    sql: `SELECT ${expressions.key} AS tag_key, MIN(${expressions.tag}) AS tag, COUNT(*) AS count
-          FROM submissions
-          WHERE ${clauses.join(" AND ")}
-          GROUP BY ${expressions.key}
-          ORDER BY count DESC, tag COLLATE NOCASE ASC
-          LIMIT ?`,
-    args,
-  });
+  const result = expressions.hasManyTable
+    ? await getDb().execute({
+        sql: `SELECT tag_key, MIN(tag) AS tag, COUNT(DISTINCT submission_id) AS count
+              FROM submission_tags
+              WHERE ${search ? "(tag LIKE ? ESCAPE '\\' OR tag_key LIKE ? ESCAPE '\\')" : "1 = 1"}
+              GROUP BY tag_key
+              ORDER BY count DESC, tag COLLATE NOCASE ASC
+              LIMIT ?`,
+        args: search ? [args[0], args[1], args[args.length - 1]] : [args[args.length - 1]],
+      })
+    : await getDb().execute({
+        sql: `SELECT ${expressions.key} AS tag_key, MIN(${expressions.tag}) AS tag, COUNT(*) AS count
+              FROM submissions
+              WHERE ${clauses.join(" AND ")}
+              GROUP BY ${expressions.key}
+              ORDER BY count DESC, tag COLLATE NOCASE ASC
+              LIMIT ?`,
+        args,
+      });
 
   return result.rows
     .map(toSuggestion)
@@ -92,14 +109,19 @@ export async function resolveTag(display: string, key = tagKey(display)) {
   const expressions = await getTagExpressions();
   if (!expressions) throw new TagStorageUnavailableError();
 
-  const result = await getDb().execute({
-    sql: `SELECT ${expressions.tag} AS tag
-          FROM submissions
-          WHERE ${expressions.key} = ?
-          ORDER BY ${expressions.tag} COLLATE NOCASE ASC
-          LIMIT 1`,
-    args: [key],
-  });
+  const result = expressions.hasManyTable
+    ? await getDb().execute({
+        sql: "SELECT tag FROM submission_tags WHERE tag_key = ? ORDER BY tag COLLATE NOCASE ASC LIMIT 1",
+        args: [key],
+      })
+    : await getDb().execute({
+        sql: `SELECT ${expressions.tag} AS tag
+              FROM submissions
+              WHERE ${expressions.key} = ?
+              ORDER BY ${expressions.tag} COLLATE NOCASE ASC
+              LIMIT 1`,
+        args: [key],
+      });
 
   const existing = normalizeTag(result.rows[0]?.tag);
   return { tag: existing ?? display, key };

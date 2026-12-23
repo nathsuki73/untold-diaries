@@ -45,16 +45,17 @@ export async function POST(req: NextRequest) {
   const from = text(body.from);
   const track = text(body.track);
   const captcha = text(body.captcha);
-  const tag = normalizeTag(body.tag);
+  const rawTags = Array.isArray(body.tags) ? body.tags : body.tag ? [body.tag] : [];
+  const tags = [...new Map(rawTags.map((value) => {
+    const tag = normalizeTag(value);
+    return [tag?.toLowerCase() ?? "", tag];
+  }).filter((entry): entry is [string, string] => Boolean(entry[0] && entry[1]))).values()];
+  if (rawTags.some((value) => typeof value !== "string" || (text(value) && !normalizeTag(value))))
+    return NextResponse.json({ error: "Use valid group tags." }, { status: 400 });
 
   if (!message)
     return NextResponse.json(
       { error: "Please add a message." },
-      { status: 400 }
-    );
-  if (!tag)
-    return NextResponse.json(
-      { error: "Choose one group or tag for this story." },
       { status: 400 }
     );
   if (name.length > MAX_NAME_LENGTH || from.length > MAX_NAME_LENGTH)
@@ -76,16 +77,15 @@ export async function POST(req: NextRequest) {
     );
 
   try {
-    const resolved = await resolveTag(tag, tagKey(tag));
+    const resolvedTags = await Promise.all(tags.map((tag) => resolveTag(tag, tagKey(tag))));
     const id = await createSubmission({
       name,
       message,
       from: from || null,
       track: track || null,
-      tag: resolved.tag,
-      tagKey: resolved.key,
+      tags: resolvedTags,
     });
-    return NextResponse.json({ id, tag: resolved.tag });
+    return NextResponse.json({ id, tags: resolvedTags.map((tag) => tag.tag) });
   } catch (err) {
     console.error("Failed to save submission:", err);
     if (err instanceof TagStorageUnavailableError)
