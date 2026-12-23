@@ -403,9 +403,12 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
             lineHeight: 1.25,
             color: "var(--ink)",
           }),
-          input: (base) => ({
+          input: (base, state) => ({
             ...base,
             color: "var(--ink)",
+            caretColor: state.selectProps.inputValue
+              ? "var(--ink)"
+              : "transparent",
           }),
           placeholder: (base) => ({
             ...base,
