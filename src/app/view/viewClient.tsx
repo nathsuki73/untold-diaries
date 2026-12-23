@@ -160,7 +160,9 @@ const ViewClient = () => {
                 </h1>
               )}
               <p className="mt-3 text-sm leading-6 text-muted">
-                A song and a message someone thought you might appreciate.
+                {submission.track
+                  ? "A note shared through Untold Diaries, paired with a song."
+                  : "A note shared through Untold Diaries."}
               </p>
             </div>
 
