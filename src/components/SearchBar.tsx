@@ -248,12 +248,9 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
       return;
     }
 
-    // Selecting an option starts its preview. If that exact song is already
-    // playing, leave it alone so selection never interrupts it.
-    const playback = getPreviewPlaybackSnapshot();
-    if (!(playback.trackId === option.track.id && playback.isPlaying)) {
-      void togglePreview(option.track.id);
-    }
+    // Keep selection separate from preview playback. A preview started from
+    // the results list should stop when the user commits a song selection.
+    pausePreview();
   };
 
   const handleInputChange = (_value: string, actionMeta: { action: string }) => {
@@ -262,7 +259,6 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
 
   const customSingleValue = ({ data }: any) => (
     <div className="flex min-w-0 items-center gap-2">
-      <PreviewButton track={data.track} compact />
       {data.track.image && (
         <img
           src={data.track.image}
