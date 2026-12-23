@@ -27,7 +27,12 @@ export default function Support() {
             const Icon = email ? Mail : ArrowUpRight;
             return (
               <li key={name}>
-                <a href={href} className="inline-flex min-h-11 items-center gap-1">
+                <a
+                  href={href}
+                  target={email ? undefined : "_blank"}
+                  rel={email ? undefined : "noopener noreferrer"}
+                  className="inline-flex min-h-11 items-center gap-1"
+                >
                   {name}
                   <span className="sr-only">{email ? " (email)" : " (portfolio)"}</span>
                   <Icon size={15} aria-hidden="true" />
