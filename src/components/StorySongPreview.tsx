@@ -135,6 +135,7 @@ export default function StorySongPreview({ trackId }: { trackId: string }) {
 
   const hasPreview = Boolean(track.previewUrl);
   const remaining = Math.max(0, duration - currentTime);
+  const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
     <section
@@ -229,11 +230,14 @@ export default function StorySongPreview({ trackId }: { trackId: string }) {
               value={Math.min(currentTime, duration || 30)}
               aria-label={`Seek through preview of ${track.name}`}
               onChange={(event) => seek(event.currentTarget.value)}
-              className="h-1.5 min-w-0 flex-1 cursor-pointer accent-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+              className="h-1 min-w-0 flex-1 cursor-pointer appearance-none rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/80 [&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:rounded-full [&::-webkit-slider-runnable-track]:bg-transparent [&::-moz-range-track]:h-1 [&::-moz-range-track]:rounded-full [&::-moz-range-track]:bg-transparent [&::-webkit-slider-thumb]:-mt-1 [&::-webkit-slider-thumb]:size-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-white [&::-moz-range-thumb]:size-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white"
+              style={{
+                background: `linear-gradient(to right, white 0%, white ${progressPercent}%, rgb(255 255 255 / 0.3) ${progressPercent}%, rgb(255 255 255 / 0.3) 100%)`,
+              }}
             />
             <span
               aria-label={`${formatTime(remaining)} remaining`}
-              className="w-9 shrink-0 text-right text-xs font-semibold tabular-nums text-white/90"
+              className="w-8 shrink-0 text-right text-xs font-semibold tabular-nums text-white/90"
             >
               −{formatTime(remaining)}
             </span>
@@ -251,9 +255,9 @@ export default function StorySongPreview({ trackId }: { trackId: string }) {
             </button>
           </div>
           {autoplayBlocked && (
-            <p role="status" className="mt-2 text-xs text-white/75">
+            <span role="status" className="sr-only">
               Autoplay was blocked. Press play to listen.
-            </p>
+            </span>
           )}
         </div>
       ) : (
