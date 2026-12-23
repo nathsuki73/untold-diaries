@@ -52,6 +52,34 @@ function getCommandSuggestion(value: string, caret: number): Omit<CommandSuggest
   };
 }
 
+function removeDuplicateCommands(value: string, caret: number) {
+  const seen = new Set<string>();
+  const duplicateSpans: Array<{ start: number; end: number }> = [];
+
+  for (const match of value.matchAll(/(?:^|\s)(to|from):(?:(?:\s+)(?:"[^"\r\n]*"|[^\s#]+)|[^\s#]*)/giu)) {
+    const command = match[1].toLowerCase();
+    if (seen.has(command)) {
+      duplicateSpans.push({
+        start: match.index! + match[0].indexOf(match[1]),
+        end: match.index! + match[0].length,
+      });
+    } else {
+      seen.add(command);
+    }
+  }
+
+  let nextValue = value;
+  let nextCaret = caret;
+  for (const span of duplicateSpans.reverse()) {
+    if (span.start < caret) {
+      nextCaret -= Math.min(caret, span.end) - span.start;
+    }
+    nextValue = `${nextValue.slice(0, span.start)}${nextValue.slice(span.end)}`;
+  }
+
+  return { value: nextValue, caret: nextCaret };
+}
+
 function getCaretPosition(textarea: HTMLTextAreaElement, index: number) {
   const mirror = document.createElement("div");
   const marker = document.createElement("span");
@@ -122,7 +150,7 @@ function readStoryCommands(value: string) {
   const spans = [{ start: tagStart, end: tagEnd }];
   const metadata: { to?: string; from?: string } = {};
 
-  const commandMatches = [...value.matchAll(/(?:^|\s)(to|from):(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)];
+  const commandMatches = [...value.matchAll(/(?:^|\s)(to|from):\s*(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)];
   const commandCounts = commandMatches.reduce<Record<MessageCommand, number>>(
     (counts, match) => {
       const command = match[1].toLowerCase() as MessageCommand;
@@ -153,7 +181,7 @@ function readStoryCommands(value: string) {
 }
 
 function getMessageValidationError(value: string) {
-  const commands = [...value.matchAll(/(?:^|\s)(to|from):(?:"[^"\r\n]*"|[^\s#]+)/giu)];
+  const commands = [...value.matchAll(/(?:^|\s)(to|from):\s*(?:"[^"\r\n]*"|[^\s#]+)/giu)];
   const counts = commands.reduce<Record<MessageCommand, number>>(
     (result, match) => {
       result[match[1].toLowerCase() as MessageCommand] += 1;
@@ -344,9 +372,18 @@ export default function Submit() {
                 value={message}
                 onBlur={() => setCommandSuggestion(null)}
                 onChange={(event) => {
-                  const nextMessage = event.target.value;
+                  const normalized = removeDuplicateCommands(
+                    event.target.value,
+                    event.currentTarget.selectionStart
+                  );
+                  const nextMessage = normalized.value;
                   setMessage(nextMessage);
-                  updateCommandSuggestion(nextMessage, event.currentTarget.selectionStart);
+                  updateCommandSuggestion(nextMessage, normalized.caret);
+                  if (nextMessage !== event.target.value) {
+                    requestAnimationFrame(() => {
+                      messageRef.current?.setSelectionRange(normalized.caret, normalized.caret);
+                    });
+                  }
                 }}
                 onScroll={(event) => {
                   const textarea = event.currentTarget;
