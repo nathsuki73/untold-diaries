@@ -75,11 +75,9 @@ function SkeletonGrid({ count }: { count: number }) {
   );
 }
 
-const chipClass =
-  "inline-flex min-h-11 shrink-0 items-center rounded-lg border px-3 text-sm transition-colors";
-
 export default function Browse() {
   const [query, setQuery] = useState("");
+  const [tagMenuOpen, setTagMenuOpen] = useState(false);
   const [activeQuery, setActiveQuery] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [suggestedTags, setSuggestedTags] = useState<PopularTag[]>([]);
@@ -263,11 +261,13 @@ export default function Browse() {
 
   const handleSearch = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    setTagMenuOpen(false);
     startFeed(query.trim() || null, activeTagRef.current);
   };
 
   const clearSearch = () => {
     setQuery("");
+    setTagMenuOpen(false);
     startFeed(null, activeTagRef.current);
   };
 
@@ -277,7 +277,9 @@ export default function Browse() {
 
   const selectTag = (tag: string) => {
     const nextTag = activeTagRef.current === tag ? null : tag;
-    startFeed(activeQueryRef.current, nextTag);
+    setQuery("");
+    setTagMenuOpen(false);
+    startFeed(null, nextTag);
   };
 
   useEffect(() => {
@@ -332,9 +334,9 @@ export default function Browse() {
         onSubmit={handleSearch}
         className="mt-8 flex w-full max-w-xl flex-col gap-2 sm:flex-row"
       >
-        <div className="min-w-0 flex-1">
+        <div className="relative min-w-0 flex-1">
           <label htmlFor="story-search" className="sr-only">
-            Search stories by recipient
+            Search stories by recipient or tag
           </label>
           <input
             id="story-search"
@@ -342,10 +344,53 @@ export default function Browse() {
             name="q"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search by recipient…"
+            onFocus={() => setTagMenuOpen(true)}
+            onBlur={(event) => {
+              const nextTarget = event.relatedTarget;
+              if (
+                !(nextTarget instanceof Node) ||
+                !event.currentTarget.parentElement?.contains(nextTarget)
+              ) {
+                setTagMenuOpen(false);
+              }
+            }}
+            placeholder="Search recipient or #tag…"
             autoComplete="off"
             className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
           />
+          {tagMenuOpen && (
+            <div
+              role="group"
+              aria-label={query.trim() ? "Matching tags" : "Top tags"}
+              className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-line bg-surface p-2 shadow-lg"
+            >
+              <p className="px-3 py-2 text-xs font-medium text-muted">
+                {query.trim() ? "Matching tags" : "Top tags"}
+              </p>
+              {suggestedTags.length ? (
+                <div className="max-h-64 overflow-y-auto">
+                  {suggestedTags.map((tag) => (
+                    <button
+                      key={tag.key}
+                      type="button"
+                      aria-label={`#${tag.tag}, ${tag.count} ${tag.count === 1 ? "story" : "stories"}`}
+                      onClick={() => selectTag(tag.tag)}
+                      className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg px-3 text-left text-sm text-ink transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none"
+                    >
+                      <span className="truncate">#{tag.tag}</span>
+                      <span className="shrink-0 text-xs tabular-nums text-muted">
+                        {tag.count} {tag.count === 1 ? "story" : "stories"}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="px-3 pb-2 text-sm text-muted">
+                  {query.trim() ? "No matching tags" : "No tags yet"}
+                </p>
+              )}
+            </div>
+          )}
         </div>
         <button
           type="submit"
@@ -356,55 +401,6 @@ export default function Browse() {
           {searching ? "Searching…" : "Search"}
         </button>
       </form>
-
-      <section aria-labelledby="explore-tags" className="mt-6">
-        <h2
-          id="explore-tags"
-          className="text-sm font-medium text-ink"
-        >
-          Explore by tags
-        </h2>
-        <div
-          role="group"
-          aria-label="Filter stories by tag"
-          className="mt-2 flex gap-2 overflow-x-auto pb-1"
-        >
-          <button
-            type="button"
-            aria-pressed={!activeTag}
-            onClick={() => activeTag && clearTag()}
-            className={`${chipClass} ${
-              !activeTag
-                ? "border-accent bg-accent-weak text-ink"
-                : "border-line bg-surface text-muted hover:bg-surface-raised hover:text-ink"
-            }`}
-          >
-            All stories
-          </button>
-          {suggestedTags.map((tag) => {
-            const active = activeTag === tag.tag;
-            return (
-              <button
-                key={tag.key}
-                type="button"
-                aria-pressed={active}
-                onClick={() => selectTag(tag.tag)}
-                className={`${chipClass} ${
-                  active
-                    ? "border-accent bg-accent-weak text-ink"
-                    : "border-line bg-surface text-muted hover:bg-surface-raised hover:text-ink"
-                }`}
-                aria-label={`#${tag.tag}, ${tag.count} ${tag.count === 1 ? "story" : "stories"}`}
-              >
-                <span>#{tag.tag}</span>
-                <span className="ml-2 text-xs tabular-nums text-muted">
-                  {tag.count}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
 
       <div className="mt-8">
         {hasFilter && !feedError && (items.length > 0 || !loading) && (
