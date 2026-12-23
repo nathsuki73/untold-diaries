@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/FadeImage";
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";

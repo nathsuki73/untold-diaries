@@ -343,6 +343,14 @@ textarea::placeholder {
 }
 
 .brand-mark { background: center / contain no-repeat url(/kit/mark-31.svg); }
+.fade-image {
+  opacity: 0;
+  transition: opacity 280ms ease-out;
+}
+.fade-image[data-loaded="true"] { opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  .fade-image { transition: none; }
+}
 [data-theme="dark"] .brand-mark { background-image: url(/untold-diaries-logo-dark.webp); }
 
 .hero, .invitation {

@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
+import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
-import CatYapper from "@/components/CatYapper";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
 
@@ -205,15 +205,22 @@ function getMessageValidationError(value: string) {
 export default function Submit() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  useEffect(() => {
+    const tag = normalizeTag(new URLSearchParams(window.location.search).get("tag"));
+    if (tag) {
+      if (/^[\p{L}\p{N}_-]+$/u.test(tag)) setMessage(`#${tag} `);
+      else setLinkedTag(tag);
+    }
+    setReady(true);
+  }, []);
   const { theme } = useTheme();
   const [message, setMessage] = useState("");
+  const [linkedTag, setLinkedTag] = useState<string | null>(null);
   const [commandSuggestion, setCommandSuggestion] = useState<CommandSuggestion | null>(null);
   const [tagMenu, setTagMenu] = useState<TagMenu | null>(null);
   const [tagSuggestions, setTagSuggestions] = useState<TagSuggestion[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
   const [showVerification, setShowVerification] = useState(false);
-  const [feedback, setFeedback] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
@@ -294,7 +301,9 @@ export default function Submit() {
           name: story.to,
           message: story.message,
           from: story.from,
-          tags: story.tags,
+          tags: linkedTag && !story.tags.some(tag => tag.toLowerCase() === linkedTag.toLowerCase())
+            ? [...story.tags, linkedTag]
+            : story.tags,
           captcha: captchaToken,
           track: selectedTrack ? selectedTrack.track.id : null,
         }),
@@ -386,8 +395,8 @@ export default function Submit() {
           <p>Your note will be public. Leave out private details.</p>
         </div>
         <div className="writing-set">
-          <Image src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
-          <Image src="/kit/quill.webp" width={114} height={120} alt="" />
+          <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
+          <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
         </div>
       </header>
 
@@ -543,7 +552,11 @@ export default function Submit() {
                 </div>
               )}
             </div>
-            {feedback && <CatYapper text={message} />}
+            {linkedTag && (
+              <button type="button" onClick={() => setLinkedTag(null)} className="mt-2 text-sm text-muted">
+                #{linkedTag} <span aria-label="Remove tag">×</span>
+              </button>
+            )}
             <p className="mt-1 text-right text-xs text-muted" aria-live="polite">
               {message.length} / {MAX_MESSAGE_LENGTH} characters
             </p>
@@ -569,11 +582,6 @@ export default function Submit() {
             </div>
           )}
         </div>
-
-        <label className="mt-5 flex items-center gap-2 text-xs leading-5 text-muted">
-          <input type="checkbox" checked={feedback} onChange={e => setFeedback(e.target.checked)} className="size-4 shrink-0 accent-accent" />
-          Send my draft to OpenRouter for AI feedback as I type
-        </label>
 
         {submitError && (
           <p

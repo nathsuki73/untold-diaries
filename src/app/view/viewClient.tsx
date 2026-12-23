@@ -281,7 +281,11 @@ const ViewClient = () => {
 
               {submission.tags?.length ? (
                 <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-                  {submission.tags.map((tag) => <span key={tag}>#{tag}</span>)}
+                  {submission.tags.map((tag) => (
+                    <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="hover:text-accent hover:underline">
+                      #{tag}
+                    </Link>
+                  ))}
                 </p>
               ) : null}
 

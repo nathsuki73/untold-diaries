@@ -1,4 +1,4 @@
-import Image from "next/image";
+import Image from "@/components/FadeImage";
 import type { ReactNode } from "react";
 import { contact } from "@/lib/team";
 

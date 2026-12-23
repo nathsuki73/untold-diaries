@@ -22,7 +22,7 @@ export default function Terms() {
       </section>
       <section>
         <h2>Music and other services</h2>
-        <p>Spotify controls playback and availability. Music rights stay with their owners. Optional AI feedback can be inaccurate and is not professional advice. Third-party services have their own terms.</p>
+        <p>Spotify controls playback and availability. Music rights stay with their owners. Third-party services have their own terms.</p>
       </section>
       <section>
         <h2>Changes</h2>

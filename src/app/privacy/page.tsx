@@ -17,10 +17,6 @@ export default function Privacy() {
         <p>Spotify handles music searches and embedded playback. Loading artwork or a player can send your device and network information to Spotify, which may use cookies under its <a href="https://www.spotify.com/legal/privacy-policy/">privacy policy</a>.</p>
       </section>
       <section>
-        <h2>Optional AI feedback</h2>
-        <p>If you turn on feedback, we send draft text as you type to our server. Up to 1,000 characters per request may go to OpenRouter and a selected AI provider, even if you never publish. Their data practices may differ. Turn feedback off to stop future requests.</p>
-      </section>
-      <section>
         <h2>Storage and requests</h2>
         <p>Stories and sharing records have no automatic expiry. They can remain in our database until removed. We cannot recall copies saved by others. If you email us, we use your address and the details you send to review and respond to your request. Copies may remain in our mailbox.</p>
         <p>Email <Contact /> to ask about access, correction, objection or deletion. Include the story link when relevant. We may need more information to verify a request because authors can post without accounts.</p>
