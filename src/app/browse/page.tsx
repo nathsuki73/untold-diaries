@@ -82,7 +82,7 @@ export default function Browse() {
   const [query, setQuery] = useState("");
   const [activeQuery, setActiveQuery] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string | null>(null);
-  const [popularTags, setPopularTags] = useState<PopularTag[]>([]);
+  const [suggestedTags, setSuggestedTags] = useState<PopularTag[]>([]);
   const [items, setItems] = useState<BrowseStory[]>([]);
   const [loadedPage, setLoadedPage] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
@@ -101,24 +101,35 @@ export default function Browse() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch("/api/tags?limit=8", {
-      signal: controller.signal,
-      cache: "no-store",
-    })
-      .then((res) => (res.ok ? res.json() : { tags: [] }))
-      .then((data) =>
-        setPopularTags(
-          Array.isArray(data?.tags)
-            ? data.tags.filter(
-                (tag: PopularTag) =>
-                  typeof tag?.tag === "string" && tag.tag.trim()
-              )
-            : []
+    const timeout = window.setTimeout(() => {
+      const params = new URLSearchParams({ limit: "8" });
+      if (query.trim()) params.set("q", query.trim());
+
+      fetch(`/api/tags?${params}`, {
+        signal: controller.signal,
+        cache: "no-store",
+      })
+        .then((res) => (res.ok ? res.json() : { tags: [] }))
+        .then((data) =>
+          setSuggestedTags(
+            Array.isArray(data?.tags)
+              ? data.tags.filter(
+                  (tag: PopularTag) =>
+                    typeof tag?.tag === "string" && tag.tag.trim()
+                )
+              : []
+          )
         )
-      )
-      .catch(() => setPopularTags([]));
-    return () => controller.abort();
-  }, []);
+        .catch(() => {
+          if (!controller.signal.aborted) setSuggestedTags([]);
+        });
+    }, query.trim() ? 220 : 0);
+
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [query]);
 
   const fetchPage = useCallback(async (page: number, signal: AbortSignal) => {
     const q = activeQueryRef.current;
@@ -312,8 +323,7 @@ export default function Browse() {
           Browse stories
         </h1>
         <p className="mt-3 text-base leading-7 text-muted">
-          Search by the person a note was written for, or discover stories from
-          a group.
+          Search by recipient or browse stories by tag.
         </p>
       </div>
 
@@ -347,16 +357,16 @@ export default function Browse() {
         </button>
       </form>
 
-      <section aria-labelledby="explore-groups" className="mt-6">
+      <section aria-labelledby="explore-tags" className="mt-6">
         <h2
-          id="explore-groups"
+          id="explore-tags"
           className="text-sm font-medium text-ink"
         >
-          Explore groups
+          Explore by tags
         </h2>
         <div
           role="group"
-          aria-label="Filter stories by group"
+          aria-label="Filter stories by tag"
           className="mt-2 flex gap-2 overflow-x-auto pb-1"
         >
           <button
@@ -369,9 +379,9 @@ export default function Browse() {
                 : "border-line bg-surface text-muted hover:bg-surface-raised hover:text-ink"
             }`}
           >
-            All Stories
+            All stories
           </button>
-          {popularTags.map((tag) => {
+          {suggestedTags.map((tag) => {
             const active = activeTag === tag.tag;
             return (
               <button
@@ -384,8 +394,12 @@ export default function Browse() {
                     ? "border-accent bg-accent-weak text-ink"
                     : "border-line bg-surface text-muted hover:bg-surface-raised hover:text-ink"
                 }`}
+                aria-label={`#${tag.tag}, ${tag.count} ${tag.count === 1 ? "story" : "stories"}`}
               >
-                {tag.tag}
+                <span>#{tag.tag}</span>
+                <span className="ml-2 text-xs tabular-nums text-muted">
+                  {tag.count}
+                </span>
               </button>
             );
           })}
