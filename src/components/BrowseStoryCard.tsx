@@ -61,7 +61,7 @@ export default function BrowseStoryCard({
     ? story.trackName || "Song unavailable"
     : hasTrack
     ? "Song unavailable"
-    : "No song attached";
+    : "A note, on its own";
   const songArtist = hasTrackInfo
     ? artists || "Artist unavailable"
     : hasTrack
@@ -87,18 +87,8 @@ export default function BrowseStoryCard({
           </div>
         )}
 
-        {!compact && tags.length > 0 && (
-          <div className="mt-3 flex gap-1.5 overflow-hidden">
-            {tags.slice(0, 3).map((tag) => (
-              <span key={tag} className="inline-flex max-w-full items-center rounded-md border border-line bg-surface-raised px-2 py-0.5 text-[11px] font-medium leading-5 text-muted">
-                <span className="truncate">#{tag}</span>
-              </span>
-            ))}
-          </div>
-        )}
-
         {(sender || (!compact && date)) && (
-          <div className={`${tags.length ? "mt-2" : "mt-3"} flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted`}>
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
             {sender && (
               <p className="truncate">
                 From <span className="font-medium text-ink">{sender}</span>
@@ -118,6 +108,12 @@ export default function BrowseStoryCard({
         {message && (
           <p className={`my-3 [overflow-wrap:anywhere] text-ink ${compact ? "line-clamp-4 text-sm leading-[1.55]" : "line-clamp-3 text-[15px] leading-7"}`}>
             {message}
+          </p>
+        )}
+
+        {tags.length > 0 && (
+          <p className="mb-3 flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted">
+            {tags.map((tag) => <span key={tag}>#{tag}</span>)}
           </p>
         )}
 

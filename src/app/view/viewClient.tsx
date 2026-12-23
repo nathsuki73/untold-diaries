@@ -14,6 +14,7 @@ type Submission = {
   message: string;
   from: string;
   track: string;
+  tags?: string[];
 };
 
 type SpotifyEmbedController = {
@@ -277,6 +278,12 @@ const ViewClient = () => {
               <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSizeClass}`}>
                 {submission.message}
               </p>
+
+              {submission.tags?.length ? (
+                <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
+                  {submission.tags.map((tag) => <span key={tag}>#{tag}</span>)}
+                </p>
+              ) : null}
 
               {submission.from && (
                 <p className="mt-6 break-words text-sm text-muted">
