@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
-import TagPicker from "@/components/TagPicker";
 import CatYapper from "@/components/CatYapper";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
@@ -27,15 +26,24 @@ type OptionType = {
   track: Track;
 };
 
-const fieldClass =
-  "mt-2 h-11 w-full rounded-lg border border-line bg-surface-raised px-3 text-sm text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30";
+function readStoryCommand(value: string) {
+  const matches = [...value.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,60})(?=\s|$)/gu)];
+  if (matches.length !== 1) return null;
+
+  const match = matches[0];
+  const commandStart = match.index! + match[0].indexOf("#");
+  const commandEnd = commandStart + match[0].trimStart().length;
+  const tag = normalizeTag(match[1]);
+  const message = `${value.slice(0, commandStart)} ${value.slice(commandEnd)}`
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return tag && message ? { tag, message } : null;
+}
 
 export default function Submit() {
   const { theme } = useTheme();
-  const [name, setName] = useState("");
   const [message, setMessage] = useState("");
-  const [from, setFrom] = useState("");
-  const [tag, setTag] = useState<string | null>(null);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
   const [captcha, setCaptcha] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -43,33 +51,23 @@ export default function Submit() {
 
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (name.trim() || message.trim() || from.trim() || tag) {
+      if (message.trim() || selectedTrack) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [name, message, from, tag]);
+  }, [message, selectedTrack]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submitting) return;
 
-    if (!name.trim()) {
-      setSubmitError("Add who this note is for.");
-      document.getElementById("to")?.focus();
-      return;
-    }
-    if (!message.trim()) {
-      setSubmitError("Write a message before sharing.");
+    const story = readStoryCommand(message);
+    if (!story) {
+      setSubmitError("Write a message and add one group command, like #SPC.");
       document.getElementById("message")?.focus();
-      return;
-    }
-    const cleanTag = normalizeTag(tag);
-    if (!cleanTag) {
-      setSubmitError("Choose one group or tag for this story.");
-      document.getElementById("group-tag")?.focus();
       return;
     }
     if (!captcha) {
@@ -84,10 +82,10 @@ export default function Submit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name,
-          message,
-          from,
-          tag: cleanTag,
+          name: "Someone",
+          message: story.message,
+          from: "",
+          tag: story.tag,
           captcha,
           track: selectedTrack ? selectedTrack.track.id : null,
         }),
@@ -126,38 +124,15 @@ export default function Submit() {
         Share a story
       </h1>
       <p className="mt-3 max-w-prose text-base leading-7 text-muted">
-        Leave an anonymous note and pair it with a song. Only what you write
-        here is shared.
+        Leave an anonymous note and pair it with a song. Add a group command
+        like <span className="font-medium text-ink">#SPC</span> in your message.
       </p>
 
       <form
         onSubmit={handleSubmit}
-        className="mt-8 rounded-xl border border-line bg-surface p-5 sm:p-8"
+        className="mt-8 rounded-xl border border-line bg-surface p-5 sm:p-7"
       >
-        <div className="space-y-6">
-          <div>
-            <label htmlFor="to" className="block text-sm font-medium text-ink">
-              Recipient
-            </label>
-            <p id="to-hint" className="mt-1 text-xs leading-5 text-muted">
-              Who is this note for?
-            </p>
-            <input
-              id="to"
-              name="to"
-              type="text"
-              autoComplete="off"
-              maxLength={100}
-              required
-              placeholder="Their name or nickname…"
-              aria-describedby="to-hint"
-              spellCheck={false}
-              className={fieldClass}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-
+        <div className="space-y-5">
           <div>
             <label
               htmlFor="message"
@@ -166,7 +141,9 @@ export default function Submit() {
               Message
             </label>
             <p id="message-hint" className="mt-1 text-xs leading-5 text-muted">
-              Say what you never got to say.
+              Say what you never got to say. Add one #group command (letters,
+              numbers, or hyphens, up to 60 characters); it will group the
+              story and stay out of the published note.
             </p>
             <textarea
               id="message"
@@ -174,49 +151,13 @@ export default function Submit() {
               rows={7}
               maxLength={5000}
               required
-              placeholder="Write your message…"
+              placeholder="Write your message and add #SPC anywhere…"
               aria-describedby="message-hint"
               className="mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-sm leading-6 text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
               value={message}
               onChange={(e) => setMessage(e.target.value)}
             />
             <CatYapper text={message} />
-          </div>
-
-          <div>
-            <label
-              htmlFor="from"
-              className="block text-sm font-medium text-ink"
-            >
-              From{" "}
-              <span className="font-normal text-muted">(optional)</span>
-            </label>
-            <input
-              id="from"
-              name="from"
-              type="text"
-              autoComplete="off"
-              maxLength={100}
-              placeholder="A name, or leave it blank…"
-              spellCheck={false}
-              className={fieldClass}
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="group-tag"
-              className="block text-sm font-medium text-ink"
-            >
-              Group / Tag
-            </label>
-            <p id="group-tag-hint" className="mt-1 text-xs leading-5 text-muted">
-              Add one tag to identify the school, organization, or group this
-              story belongs to. One tag, up to 60 characters.
-            </p>
-            <TagPicker value={tag} onChange={setTag} />
           </div>
 
           <div>
