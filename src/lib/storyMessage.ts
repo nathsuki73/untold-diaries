@@ -1,6 +1,6 @@
 import { normalizeTag } from "./tagUtils";
 
-export const MAX_STORY_LENGTH = 180;
+export const MAX_STORY_LENGTH = 500;
 export const STORY_LENGTH_ERROR = `Keep your message to ${MAX_STORY_LENGTH} characters or fewer.`;
 
 export function countStoryCharacters(message: string) {

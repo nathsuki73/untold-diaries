@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { Music2 } from "lucide-react";
-import { countStoryCharacters, MAX_STORY_LENGTH } from "@/lib/storyMessage";
+import { countStoryCharacters } from "@/lib/storyMessage";
+
+const MAX_UNCLAMPED_MESSAGE_LENGTH = 180;
 
 export type BrowseStory = {
   id: number;
@@ -45,7 +47,7 @@ export default function BrowseStoryCard({
 }) {
   const recipient = story.name?.trim() || "";
   const message = story.message?.trim();
-  const longMessage = message && countStoryCharacters(message) > MAX_STORY_LENGTH;
+  const longMessage = message && countStoryCharacters(message) > MAX_UNCLAMPED_MESSAGE_LENGTH;
   const sender = story.from?.trim();
   const rawDate =
     story.created_at ??
