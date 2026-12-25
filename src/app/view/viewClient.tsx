@@ -1,10 +1,10 @@
 "use client";
 
 import StoryLoading from "./loading";
+import StoryViewHeader from "./StoryViewHeader";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
 import StoryAmbience from "@/components/StoryAmbience";
 import StoryLetter from "@/components/StoryLetter";
 import StoryShareButton from "@/components/StoryShareButton";
@@ -234,13 +234,7 @@ const ViewClient = () => {
       <StoryAmbience trackId={submission.track} seed={submission.id} />
 
       <div className="relative z-10">
-        <Link
-          href="/browse"
-          className="inline-flex min-h-11 items-center gap-2 text-sm text-muted transition-colors hover:text-ink"
-        >
-          <ArrowLeft size={16} aria-hidden="true" />
-          All stories
-        </Link>
+        <StoryViewHeader />
 
         <StoryLetter
           recipient={submission.name}

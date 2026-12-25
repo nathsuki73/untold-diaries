@@ -21,7 +21,6 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
     : messageLength < 600
       ? "text-lg leading-8 sm:text-xl sm:leading-9"
       : "text-lg leading-8 sm:leading-8";
-  const RecipientHeading = preview ? "h2" : "h1";
 
   return (
     <article className="story-card-enter mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
@@ -30,12 +29,12 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
           {hasRecipient && (
             <div>
               <p className="text-sm text-muted">To</p>
-              <RecipientHeading
+              <h2
                 id="story-title"
                 className="mt-1 break-words font-serif text-xl tracking-[-0.02em] text-ink sm:text-2xl"
               >
                 {recipient}
-              </RecipientHeading>
+              </h2>
             </div>
           )}
           {actions && <div className="ml-auto shrink-0">{actions}</div>}
