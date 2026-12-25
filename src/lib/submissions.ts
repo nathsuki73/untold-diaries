@@ -24,6 +24,8 @@ function toSummary(row: RawSubmission): SubmissionSummary {
 }
 
 const columns = "id,name,message,from,track,tag,tag_key,submission_tags(tag,tag_key)";
+// New submissions come first, followed by imported stories in source order.
+const browseOrder = "import_position.asc.nullsfirst,id.desc";
 function tagEmbed(tag?: string | null) {
   const key = tag ? tagKey(normalizeTag(tag) ?? "") : "";
   return key ? { key, select: "submission_tags!inner(tag,tag_key)" } : { key: "", select: "submission_tags(tag,tag_key)" };
@@ -35,7 +37,7 @@ function pageResult(rows: RawSubmission[], total: number | null, page: number, p
 
 export async function listSubmissions(page: number, pageSize: number, tag?: string | null): Promise<PaginatedSubmissions> {
   const embed = tagEmbed(tag);
-  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), order: "id.desc", limit: pageSize, offset: (page - 1) * pageSize };
+  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), order: browseOrder, limit: pageSize, offset: (page - 1) * pageSize };
   if (embed.key) params["submission_tags.tag_key"] = `eq.${embed.key}`;
   const result = await supabaseRequest<RawSubmission[]>(`submissions?${query(params)}`, { prefer: "count=exact" });
   return pageResult(result.data, result.count, page, pageSize);
@@ -54,7 +56,7 @@ export async function randomSubmissions(limit: number) {
 export async function searchSubmissions(search: string, page: number, pageSize: number, tag?: string | null): Promise<PaginatedSubmissions> {
   const escaped = search.replace(/[\\%_*]/g, (value) => `\\${value}`);
   const embed = tagEmbed(tag);
-  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), name: `ilike.*${escaped}*`, order: "message_length.desc,id.desc", limit: pageSize, offset: (page - 1) * pageSize };
+  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), name: `ilike.*${escaped}*`, order: `message_length.desc,${browseOrder}`, limit: pageSize, offset: (page - 1) * pageSize };
   if (embed.key) params["submission_tags.tag_key"] = `eq.${embed.key}`;
   const result = await supabaseRequest<RawSubmission[]>(`submissions?${query(params)}`, { prefer: "count=exact" });
   return pageResult(result.data, result.count, page, pageSize);

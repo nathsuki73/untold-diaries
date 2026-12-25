@@ -26,10 +26,12 @@ No live Turso connection or export was available for this migration. Existing ro
 
 Run `node scripts/lookup-songs.mjs` after setting `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`. It uses the existing Spotify provider, searches exact title/artist pairs, applies a timeout and one retry, refuses ambiguous matches, fills matched track IDs in the import CSV, and writes `data/song_lookup_results.csv` plus `data/unresolved_song_lookups.csv`. It never prints credentials.
 
+For a source already sorted newest first, set `import_position` to the one-based CSV row number when importing. Browse uses this position for imported rows and keeps new submissions above the imports. Story IDs continue to identify individual notes and their share links.
+
 ## Apply
 
 1. Back up/export Turso separately if access becomes available.
 2. Create a Supabase project and add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` to the server environment.
-3. Review then run `migrations/004_supabase_postgres.sql` in the Supabase SQL Editor. This repository has not executed that migration.
+3. Review and apply `migrations/004_supabase_postgres.sql`, then `migrations/005_submission_import_order.sql`, in the Supabase SQL Editor.
 4. Import the candidate CSV with the mapping above and resolve any rows in the review CSV before importing them.
 5. Deploy only after the database is provisioned and the server environment variables are set.
