@@ -268,7 +268,10 @@ export function isValidTrackId(trackId: string) {
 
 async function fetchTrackFromWebApi(trackId: string): Promise<TrackInfo | null> {
   const token = await getSpotifyToken();
-  const res = await fetch(`https://api.spotify.com/v1/tracks/${trackId}`, {
+  // Client credentials have no Spotify user country, so provide the site's
+  // primary market explicitly. Without a market, Spotify may treat tracks as
+  // unavailable and force the artist-less oEmbed fallback.
+  const res = await fetch(`https://api.spotify.com/v1/tracks/${trackId}?market=PH`, {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!res.ok) return null;
