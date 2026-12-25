@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
+import { loadSpotifyApi } from "./spotifyIframeApi";
+
 export type PreviewPlaybackState = {
   trackId: string | null;
   isPlaying: boolean;
@@ -46,6 +48,16 @@ export function getServerPreviewPlaybackSnapshot(): PreviewPlaybackState {
 }
 
 export function setPreviewPlayerMount(element: HTMLElement | null) {
+  if (mount && mount !== element) {
+    controller?.destroy();
+    controller = null;
+    readyPromise = null;
+    primedTrackId = null;
+    requestedTrackId = null;
+    playbackIntent = null;
+    state = INITIAL_STATE;
+    emit();
+  }
   mount = element;
 }
 
@@ -109,18 +121,24 @@ function ensureController(): Promise<any> {
   if (controller) return Promise.resolve(controller);
   if (readyPromise) return readyPromise;
 
+  const owner = mount;
+  if (!owner) return Promise.reject(new Error("Spotify preview player has no mount element"));
   readyPromise = new Promise((resolve, reject) => {
     const create = () => {
-      if (!mount) {
-        readyPromise = null;
-        reject(new Error("Spotify preview player has no mount element"));
+      if (mount !== owner) {
+        reject(new Error("Spotify preview closed"));
         return;
       }
 
       const target = document.createElement("div");
-      mount.appendChild(target);
+      owner.appendChild(target);
 
       const onCreate = (created: any) => {
+        if (mount !== owner) {
+          created.destroy();
+          reject(new Error("Spotify preview closed"));
+          return;
+        }
         controller = created;
 
         // The iframe API defaults to lazy loading. The player is tiny and
@@ -144,30 +162,18 @@ function ensureController(): Promise<any> {
       };
 
       const options = {
-        width: "280",
-        height: "80",
+        width: 280,
+        height: 80,
         uri: `spotify:track:${primedTrackId ?? INITIAL_TRACK_ID}`,
       };
-      const api = (window as any).SpotifyIframeApi;
-      if (api?.createController) {
+      loadSpotifyApi().then((api) => {
+        if (mount !== owner) throw new Error("Spotify preview closed");
         api.createController(target, options, onCreate);
-        return;
-      }
-
-      const previous = (window as any).onSpotifyIframeApiReady;
-      (window as any).onSpotifyIframeApiReady = (iframeApi: any) => {
-        previous?.(iframeApi);
-        (window as any).SpotifyIframeApi = iframeApi;
-        iframeApi.createController(target, options, onCreate);
-      };
-
-      if (!document.getElementById("spotify-iframeapi-script")) {
-        const script = document.createElement("script");
-        script.id = "spotify-iframeapi-script";
-        script.src = "https://open.spotify.com/embed/iframe-api/v1";
-        script.async = true;
-        document.head.appendChild(script);
-      }
+      }).catch((error) => {
+        target.remove();
+        if (owner === mount) readyPromise = null;
+        reject(error);
+      });
     };
 
     if (document.readyState === "loading") {
@@ -208,7 +214,8 @@ export async function togglePreview(trackId: string) {
   emit();
 
   try {
-    const player = await ensureController();
+    const player = controller ?? await ensureController();
+    if (player !== controller || requestedTrackId !== trackId || playbackIntent !== (wasPlaying ? "pause" : "play")) return;
     if (currentControllerTrack() === trackId) {
       if (wasPlaying) player.pause();
       else player.play();
@@ -227,9 +234,8 @@ export async function togglePreview(trackId: string) {
 }
 
 export function pausePreview() {
-  if (!controller) return;
   playbackIntent = "pause";
-  controller.pause();
+  controller?.pause();
   state = { ...state, isPlaying: false, isLoading: false };
   emit();
 }
