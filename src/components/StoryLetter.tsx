@@ -27,15 +27,10 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
       {hasHeader && (
         <header className="flex items-start justify-between gap-3">
           {hasRecipient && (
-            <div className="story-text-enter min-w-0">
-              <p className="text-sm text-muted">To</p>
-              <h2
-                id="story-title"
-                className="mt-1 break-words font-serif text-xl tracking-[-0.02em] text-ink sm:text-2xl"
-              >
-                {recipient}
-              </h2>
-            </div>
+            <h2 id="story-title" className="story-text-enter min-w-0 truncate font-serif text-lg leading-6 tracking-[-0.02em] text-ink sm:text-xl sm:leading-7">
+              <span className="font-sans text-sm font-normal tracking-normal text-muted">To: </span>
+              <span className="text-ink">{recipient}</span>
+            </h2>
           )}
           {actions && <div className="ml-auto shrink-0">{actions}</div>}
         </header>
@@ -57,11 +52,13 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
         ) : null}
       </div>
 
-      {song && <div className="mt-5 max-[360px]:-mx-2.5 sm:mt-6">{song}</div>}
-
       {signature && (
-        <p className="story-text-enter mt-5 text-right text-sm text-muted [overflow-wrap:anywhere] sm:mt-6">From {signature}</p>
+        <p className="story-text-enter mt-4 text-left text-sm leading-6 text-muted [overflow-wrap:anywhere] sm:mt-5">
+          — From {signature}
+        </p>
       )}
+
+      {song && <div className="mt-5 max-[360px]:-mx-2.5 sm:mt-6">{song}</div>}
     </article>
   );
 }
