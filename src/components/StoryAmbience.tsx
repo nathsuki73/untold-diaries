@@ -195,10 +195,12 @@ function loadDominantColor(src: string): Promise<RGB | null> {
 
 type StoryAmbienceProps = {
   trackId?: string | null;
+  artworkUrl?: string | null;
   seed: string | number;
+  active?: boolean;
 };
 
-export default function StoryAmbience({ trackId, seed }: StoryAmbienceProps) {
+export default function StoryAmbience({ trackId, artworkUrl, seed, active = true }: StoryAmbienceProps) {
   const ambientRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -241,7 +243,9 @@ export default function StoryAmbience({ trackId, seed }: StoryAmbienceProps) {
     const loadPalette = async () => {
       let sampled: RGB | null = null;
 
-      if (trackId) {
+      if (artworkUrl) {
+        sampled = await loadDominantColor(artworkUrl);
+      } else if (trackId) {
         try {
           const response = await fetch(
             `/api/spotify/get?id=${encodeURIComponent(trackId)}`,
@@ -272,12 +276,13 @@ export default function StoryAmbience({ trackId, seed }: StoryAmbienceProps) {
       cancelled = true;
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [trackId, seed]);
+  }, [trackId, artworkUrl, seed]);
 
   return (
     <div
       ref={ambientRef}
       className="story-ambience"
+      data-active={active}
       data-ready="false"
       data-paused="false"
       aria-hidden="true"

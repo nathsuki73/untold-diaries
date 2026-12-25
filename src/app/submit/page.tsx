@@ -5,9 +5,12 @@ import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Send } from "lucide-react";
+import { Music2, Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
+import StoryAmbience from "@/components/StoryAmbience";
+import StoryLetter from "@/components/StoryLetter";
+import { pausePreview } from "@/lib/spotifyPreviewPlayer";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
 import { MAX_STORY_LENGTH, parseStoryMessage, scanStoryTokens, type MessageCommand } from "@/lib/storyMessage";
@@ -134,6 +137,7 @@ export default function Submit() {
   const [tagMenu, setTagMenu] = useState<TagMenu | null>(null);
   const [tagSuggestions, setTagSuggestions] = useState<TagSuggestion[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [showVerification, setShowVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [validationAttempted, setValidationAttempted] = useState(false);
@@ -141,10 +145,16 @@ export default function Submit() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const commandErrorRef = useRef<HTMLParagraphElement>(null);
+  const previewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previewButtonRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
 
   const tokens = scanStoryTokens(message);
   const draft = parseStoryMessage(message, tokens);
+  const draftTags = draft.ok ? draft.story.tags : [];
+  const tags = linkedTag && !draftTags.some((tag) => tag.toLowerCase() === linkedTag.toLowerCase())
+    ? [...draftTags, linkedTag]
+    : draftTags;
   const overLimit = draft.messageLength > MAX_STORY_LENGTH;
   const messageError = !draft.ok && (validationAttempted || "duplicate" in draft || "limitExceeded" in draft) ? draft.error : null;
   const commandErrorStart = messageError && !draft.ok && "commandStart" in draft ? draft.commandStart : undefined;
@@ -299,9 +309,7 @@ export default function Submit() {
           name: story.to,
           message: story.message,
           from: story.from,
-          tags: linkedTag && !story.tags.some(tag => tag.toLowerCase() === linkedTag.toLowerCase())
-            ? [...story.tags, linkedTag]
-            : story.tags,
+          tags,
           captcha: captchaToken,
           track: trackId,
         }),
@@ -331,6 +339,24 @@ export default function Submit() {
     setSubmitError(null);
     if (!validateDraft()) return;
     setShowVerification(true);
+  };
+
+  const openPreview = () => {
+    if (!draft.ok) {
+      validateDraft();
+      return;
+    }
+    setCommandSuggestion(null);
+    setTagMenu(null);
+    setShowVerification(false);
+    pausePreview();
+    setPreviewing(true);
+    requestAnimationFrame(() => previewHeadingRef.current?.focus());
+  };
+
+  const closePreview = () => {
+    setPreviewing(false);
+    requestAnimationFrame(() => previewButtonRef.current?.focus());
   };
 
   const insertMessageCommand = (command: MessageCommand) => {
@@ -378,26 +404,72 @@ export default function Submit() {
     </main>
   );
 
+  const track = selectedTrack?.track;
+
   return (
     <main
       id="main"
-      className="mx-auto w-full max-w-3xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
+      className={`relative isolate mx-auto w-full px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14 ${previewing ? "max-w-4xl" : "max-w-3xl"}`}
     >
-      <header className="page-intro">
-        <div>
-          <h1>Share a <em>story</em></h1>
-          <p>Your note will be public. Leave out private details.</p>
-        </div>
-        <div className="writing-set">
-          <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
-          <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
+      <StoryAmbience artworkUrl={track?.image} seed={track?.id ?? "story-preview"} active={previewing} />
+      <header className="page-intro relative z-10">
+        {previewing ? (
+          <h1 ref={previewHeadingRef} tabIndex={-1} className="story-card-enter scroll-mt-24 outline-none">
+            Story <em>preview</em>
+          </h1>
+        ) : (
+          <div>
+            <h1>Share a <em>story</em></h1>
+            <p>Your note will be public. Leave out private details.</p>
+          </div>
+        )}
+        <div className="grid shrink-0 place-items-center">
+          <div aria-hidden="true" className={`writing-set col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-0" : "opacity-100"}`}>
+            <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
+            <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
+          </div>
+          {previewing && (
+            <button type="button" onClick={closePreview} className="story-card-enter col-start-1 row-start-1 inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-raised">
+              Cancel preview
+            </button>
+          )}
         </div>
       </header>
+
+      {previewing && draft.ok && (
+        <div className="relative z-10">
+          <StoryLetter
+            preview
+            recipient={draft.story.to}
+            sender={draft.story.from}
+            message={draft.story.message}
+            tags={tags}
+            song={track ? (
+              <div className="flex min-w-0 items-center gap-4 rounded-xl border border-line bg-surface-raised p-4">
+                {track.image ? (
+                  <Image src={track.image} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-md border border-line text-muted">
+                    <Music2 size={22} />
+                  </span>
+                )}
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="font-medium text-ink">{track.name}</p>
+                  {track.artists.length > 0 && (
+                    <p className="mt-1 text-sm text-muted">{track.artists.map(({ name }) => name).join(", ")}</p>
+                  )}
+                </div>
+              </div>
+            ) : undefined}
+          />
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="story-form mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7"
+        hidden={previewing}
+        className="story-form relative z-10 mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7"
       >
         <div className="space-y-5">
           <div>
@@ -604,14 +676,25 @@ export default function Submit() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={!ready}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent-strong px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto"
-        >
-          Share story
-          <Send size={16} aria-hidden="true" />
-        </button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="submit"
+            disabled={!ready}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent-strong px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+          >
+            Share story
+            <Send size={16} aria-hidden="true" />
+          </button>
+          <button
+            ref={previewButtonRef}
+            type="button"
+            onClick={openPreview}
+            disabled={!ready}
+            className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-line px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+          >
+            Preview
+          </button>
+        </div>
         <p className="mt-4 text-xs leading-5 text-muted">
           By sharing, you agree to the <Link className="underline" href="/terms">Terms</Link>. See our <Link className="underline" href="/privacy">Privacy Policy</Link>.
         </p>

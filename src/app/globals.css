@@ -159,11 +159,11 @@ textarea::placeholder {
   --ambient-opacity-soft: 0.1;
 }
 
-.story-ambience[data-ready="true"] {
+.story-ambience[data-ready="true"][data-active="true"] {
   opacity: 1;
 }
 
-.story-ambience[data-paused="true"] .story-ambience__blob {
+.story-ambience:is([data-paused="true"], [data-active="false"]) .story-ambience__blob {
   animation-play-state: paused;
 }
 

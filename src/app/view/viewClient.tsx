@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import StoryAmbience from "@/components/StoryAmbience";
+import StoryLetter from "@/components/StoryLetter";
 import StoryShareButton from "@/components/StoryShareButton";
 
 type Submission = {
@@ -225,14 +226,6 @@ const ViewClient = () => {
     );
   }
 
-  const sender = submission.from?.trim();
-  const messageLength = submission.message.trim().length;
-  const messageSizeClass = messageLength < 120
-    ? "text-2xl leading-9 sm:text-3xl sm:leading-10"
-    : messageLength < 600
-      ? "text-lg leading-8 sm:text-xl sm:leading-9"
-      : "text-lg leading-8 sm:text-lg sm:leading-8";
-
   return (
     <main
       id="main"
@@ -249,63 +242,28 @@ const ViewClient = () => {
           All stories
         </Link>
 
-        <article className="story-card-enter mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
-          <header className="flex items-start justify-between gap-3 [&>div:first-child]:min-w-0">
-            {submission.name?.trim() && (
-              <div>
-                <p className="text-sm text-muted">To</p>
-                <h1
-                  id="story-title"
-                  className="mt-1 break-words font-serif text-xl tracking-[-0.02em] text-ink sm:text-2xl"
-                >
-                  {submission.name}
-                </h1>
-              </div>
-            )}
-
-            <div className="ml-auto shrink-0">
-              <StoryShareButton
-                storyId={submission.id}
-                recipient={submission.name}
-                message={submission.message}
-                sender={submission.from}
-                track={submission.track}
-              />
-            </div>
-          </header>
-
-          <div className={`mt-8 grid grid-cols-1 gap-8 ${submission.track ? "lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start" : ""}`}>
-            <div>
-              <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSizeClass}`}>
-                {submission.message}
-              </p>
-
-              {submission.tags?.length ? (
-                <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
-                  {submission.tags.map((tag) => (
-                    <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="min-w-0 max-w-full hover:text-accent hover:underline">
-                      #{tag}
-                    </Link>
-                  ))}
-                </p>
-              ) : null}
-            </div>
-
-            {submission.track && (
-              <div
-                ref={playerRef}
-                aria-label="Spotify player"
-                className="min-h-[352px] w-full overflow-hidden rounded-xl"
-              />
-            )}
-          </div>
-
-          {sender && (
-            <p className="mt-6 text-right text-sm text-muted [overflow-wrap:anywhere]">
-              From {sender}
-            </p>
+        <StoryLetter
+          recipient={submission.name}
+          message={submission.message}
+          sender={submission.from}
+          tags={submission.tags}
+          actions={(
+            <StoryShareButton
+              storyId={submission.id}
+              recipient={submission.name}
+              message={submission.message}
+              sender={submission.from}
+              track={submission.track}
+            />
           )}
-        </article>
+          song={submission.track ? (
+            <div
+              ref={playerRef}
+              aria-label="Spotify player"
+              className="min-h-[352px] w-full overflow-hidden rounded-xl"
+            />
+          ) : undefined}
+        />
       </div>
     </main>
   );
