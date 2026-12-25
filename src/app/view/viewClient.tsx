@@ -28,7 +28,7 @@ type SpotifyEmbedController = {
 type SpotifyIframeApi = {
   createController: (
     element: HTMLElement,
-    options: { width: string; height: number; uri: string },
+    options: { width: number; height: number; uri: string },
     callback: (controller: SpotifyEmbedController) => void
   ) => void;
 };
@@ -38,9 +38,12 @@ type SpotifyWindow = Window & {
   onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
 };
 
+const COMPACT_SPOTIFY_HEIGHT = 152;
+
 function createAutoplayEmbed(element: HTMLElement, trackId: string) {
   let disposed = false;
-  let autoplayRequested = false;
+  let playbackStarted = false;
+  let retriedOnReady = false;
   let controller: SpotifyEmbedController | null = null;
   const spotifyWindow = window as SpotifyWindow;
   const mount = document.createElement("div");
@@ -55,8 +58,8 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
     api.createController(
       target,
       {
-        width: "100%",
-        height: element.clientHeight,
+        width: element.clientWidth,
+        height: COMPACT_SPOTIFY_HEIGHT,
         uri: `spotify:track:${trackId}`,
       },
       (created) => {
@@ -66,7 +69,7 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
         }
 
         controller = created;
-        const iframe = created.iframeElement;
+        const iframe = mount.querySelector("iframe") ?? created.iframeElement;
         if (iframe) {
           iframe.title = "Spotify player";
           iframe.setAttribute("loading", "eager");
@@ -74,17 +77,17 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
             "allow",
             "autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
           );
-          iframe.style.borderRadius = "12px";
-          iframe.style.width = "100%";
-          iframe.style.height = "100%";
-          iframe.style.display = "block";
         }
 
+        created.addListener("playback_started", () => {
+          playbackStarted = true;
+        });
         created.addListener("ready", () => {
-          if (disposed || autoplayRequested) return;
-          autoplayRequested = true;
+          if (disposed || playbackStarted || retriedOnReady) return;
+          retriedOnReady = true;
           created.play();
         });
+        if (!retriedOnReady && !playbackStarted) created.play();
       }
     );
   };
@@ -131,7 +134,8 @@ function StorySpotifyPlayer({ trackId }: { trackId: string }) {
     <div
       ref={playerRef}
       aria-label="Spotify player"
-      className="h-20 w-full overflow-hidden rounded-xl sm:h-[154px]"
+      className="w-full overflow-hidden rounded-xl [&_iframe]:block [&_iframe]:size-full! [&_iframe]:border-0"
+      style={{ height: COMPACT_SPOTIFY_HEIGHT }}
     />
   );
 }
