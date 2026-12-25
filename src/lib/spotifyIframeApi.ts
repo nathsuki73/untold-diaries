@@ -9,7 +9,7 @@ export type SpotifyController = {
 type SpotifyApi = {
   createController: (
     target: HTMLElement,
-    options: { width: number; height: number; uri: string },
+    options: { width: number | "100%"; height: number; uri: string },
     onCreate: (controller: SpotifyController) => void
   ) => void;
 };
