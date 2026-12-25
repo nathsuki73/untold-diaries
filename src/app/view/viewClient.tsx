@@ -225,6 +225,7 @@ const ViewClient = () => {
     );
   }
 
+  const sender = submission.from?.trim();
   const messageLength = submission.message.trim().length;
   const messageSizeClass = messageLength < 120
     ? "text-2xl leading-9 sm:text-3xl sm:leading-10"
@@ -252,10 +253,10 @@ const ViewClient = () => {
           <header className="flex items-start justify-between gap-3 [&>div:first-child]:min-w-0">
             {submission.name?.trim() && (
               <div>
-                <p className="text-sm text-muted">A note for</p>
+                <p className="text-sm text-muted">To</p>
                 <h1
                   id="story-title"
-                  className="mt-1 break-words font-serif text-3xl tracking-[-0.02em] text-ink sm:text-4xl"
+                  className="mt-1 break-words font-serif text-xl tracking-[-0.02em] text-ink sm:text-2xl"
                 >
                   {submission.name}
                 </h1>
@@ -288,15 +289,6 @@ const ViewClient = () => {
                   ))}
                 </p>
               ) : null}
-
-              {submission.from && (
-                <p className="mt-6 break-words text-sm text-muted">
-                  From{" "}
-                  <span className="font-medium text-ink">
-                    {submission.from}
-                  </span>
-                </p>
-              )}
             </div>
 
             {submission.track && (
@@ -307,6 +299,12 @@ const ViewClient = () => {
               />
             )}
           </div>
+
+          {sender && (
+            <p className="mt-6 text-right text-sm text-muted [overflow-wrap:anywhere]">
+              From {sender}
+            </p>
+          )}
         </article>
       </div>
     </main>

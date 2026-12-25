@@ -11,7 +11,7 @@ Untold Diaries is a public collection of anonymous notes. Write to someone, leav
 
 ## What you can do
 
-- **Write a note.** Add optional `to:` and `from:` fields, hashtags, or a Spotify song.
+- **Write a note.** Choose a Spotify song and add optional `to:` and `from:` fields or hashtags.
 - **Discover stories.** Browse recent notes or search by recipient and tag. Click a hashtag on a story to start a new note with that tag filled in.
 - **Listen while you read.** Stories with an attached track include a Spotify player.
 - **Share a story.** Copy a short link or create a 1080 × 1920 share image. Supported devices can open the system share sheet. See the [story sharing guide](./STORY_SHARING.md) for platform details.

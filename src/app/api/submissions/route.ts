@@ -4,9 +4,9 @@ import { resolveTag, TagStorageUnavailableError } from "@/lib/tags";
 import { normalizeTag, tagKey } from "@/lib/tagUtils";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { isValidTrackId } from "@/lib/spotify";
+import { countStoryCharacters, MAX_STORY_LENGTH, STORY_LENGTH_ERROR } from "@/lib/storyMessage";
 
 const MAX_NAME_LENGTH = 100;
-const MAX_MESSAGE_LENGTH = 5000;
 
 // GET /api/submissions?page=1&page_size=12&tag=LSPU — newest first, one page
 // at a time, optionally limited to one group.
@@ -38,6 +38,10 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: "Invalid request" }, { status: 400 });
   }
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+  if ([body.name, body.from].some((value) => value != null && typeof value !== "string"))
+    return NextResponse.json({ error: "Use one recipient and one sender at most." }, { status: 400 });
 
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
   const name = text(body.name);
@@ -63,12 +67,14 @@ export async function POST(req: NextRequest) {
       { error: `Names can be at most ${MAX_NAME_LENGTH} characters.` },
       { status: 400 }
     );
-  if (message.length > MAX_MESSAGE_LENGTH)
+  if (countStoryCharacters(message) > MAX_STORY_LENGTH)
     return NextResponse.json(
-      { error: `Messages can be at most ${MAX_MESSAGE_LENGTH} characters.` },
+      { error: STORY_LENGTH_ERROR },
       { status: 400 }
     );
-  if (track && !isValidTrackId(track))
+  if (!track)
+    return NextResponse.json({ error: "Choose a song for your story." }, { status: 400 });
+  if (!isValidTrackId(track))
     return NextResponse.json({ error: "Invalid song." }, { status: 400 });
   if (!captcha || !(await verifyTurnstile(captcha)))
     return NextResponse.json(
@@ -82,7 +88,7 @@ export async function POST(req: NextRequest) {
       name,
       message,
       from: from || null,
-      track: track || null,
+      track,
       tags: resolvedTags,
     });
     return NextResponse.json({ id, tags: resolvedTags.map((tag) => tag.tag) });

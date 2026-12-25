@@ -40,6 +40,7 @@ type OptionType = {
 };
 
 interface SearchBarProps {
+  invalid?: boolean;
   setSelected: (option: OptionType | null) => void;
 }
 
@@ -140,7 +141,7 @@ function PreviewButton({
   );
 }
 
-export default function SearchBar({ setSelected }: SearchBarProps) {
+export default function SearchBar({ invalid, setSelected }: SearchBarProps) {
   const [mounted, setMounted] = useState(false);
   const playerMountRef = useRef<HTMLDivElement>(null);
   const clearedByTypingRef = useRef(false);
@@ -339,6 +340,9 @@ export default function SearchBar({ setSelected }: SearchBarProps) {
         inputId="song"
         instanceId="song"
         name="song"
+        required
+        aria-invalid={invalid || undefined}
+        aria-errormessage={invalid ? "song-error" : undefined}
         cacheOptions
         defaultOptions
         isClearable
