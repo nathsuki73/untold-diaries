@@ -9,6 +9,7 @@ import { Music2, Send } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import StoryAmbience from "@/components/StoryAmbience";
+import StoryEnvelope from "@/components/StoryEnvelope";
 import StoryLetter from "@/components/StoryLetter";
 import { pausePreview } from "@/lib/spotifyPreviewPlayer";
 import { useTheme } from "@/lib/theme";
@@ -414,25 +415,28 @@ export default function Submit() {
       <StoryAmbience artworkUrl={track?.image} seed={track?.id ?? "story-preview"} active={previewing} />
       <header className="page-intro relative z-10">
         {previewing ? (
-          <h1 ref={previewHeadingRef} tabIndex={-1} className="story-card-enter scroll-mt-24 outline-none">
-            Story <em>preview</em>
-          </h1>
+          <div className="story-card-enter min-w-0">
+            <h1 ref={previewHeadingRef} tabIndex={-1} className="scroll-mt-24 outline-none">
+              Story <em>preview</em>
+            </h1>
+            <button type="button" onClick={closePreview} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-raised">
+              Cancel preview
+            </button>
+          </div>
         ) : (
           <div>
             <h1>Share a <em>story</em></h1>
             <p>Your note will be public. Leave out private details.</p>
           </div>
         )}
-        <div className="grid shrink-0 place-items-center">
-          <div aria-hidden="true" className={`writing-set col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-0" : "opacity-100"}`}>
+        <div aria-hidden="true" className="grid shrink-0 place-items-center">
+          <div className={`writing-set col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-0" : "opacity-100"}`}>
             <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
             <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
           </div>
-          {previewing && (
-            <button type="button" onClick={closePreview} className="story-card-enter col-start-1 row-start-1 inline-flex min-h-11 items-center whitespace-nowrap rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-raised">
-              Cancel preview
-            </button>
-          )}
+          <div className={`col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-100" : "opacity-0"}`}>
+            <StoryEnvelope />
+          </div>
         </div>
       </header>
 
