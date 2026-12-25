@@ -1,6 +1,6 @@
 export type SpotifyController = {
   iframeElement?: HTMLIFrameElement;
-  addListener: (name: string, listener: () => void) => void;
+  addListener: (name: string, listener: (event: { data?: { isPaused?: boolean } }) => void) => void;
   play: () => void;
   pause: () => void;
   destroy: () => void;
