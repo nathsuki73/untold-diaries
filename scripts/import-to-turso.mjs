@@ -24,7 +24,7 @@ const source = createClient({ url: "file:local.db" });
 const target = createClient({ url: targetUrl, authToken });
 
 const { rows } = await source.execute(
-  `SELECT id, name, message, "from", track, emotion FROM submissions ORDER BY id`
+  `SELECT id, name, message, "from", track FROM submissions ORDER BY id`
 );
 console.log(`Found ${rows.length} stories in local.db`);
 
@@ -35,7 +35,6 @@ await target.execute(`
     "message" TEXT NOT NULL,
     "from"    TEXT,
     "track"   TEXT,
-    "emotion" INTEGER,
     PRIMARY KEY("id" AUTOINCREMENT)
   )
 `);
@@ -44,9 +43,9 @@ const before = Number((await target.execute(`SELECT COUNT(*) AS n FROM submissio
 
 await target.batch(
   rows.map((r) => ({
-    sql: `INSERT OR IGNORE INTO submissions (id, name, message, "from", track, emotion)
-          VALUES (?, ?, ?, ?, ?, ?)`,
-    args: [r.id, r.name, r.message, r.from, r.track, r.emotion],
+    sql: `INSERT OR IGNORE INTO submissions (id, name, message, "from", track)
+          VALUES (?, ?, ?, ?, ?)`,
+    args: [r.id, r.name, r.message, r.from, r.track],
   })),
   "write"
 );

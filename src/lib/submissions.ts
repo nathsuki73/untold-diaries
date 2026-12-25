@@ -1,10 +1,4 @@
-import type { Row } from "@libsql/client";
-import { getDb } from "@/lib/db";
-import {
-  getTagExpressions,
-  TagStorageUnavailableError,
-  type TagExpressions,
-} from "@/lib/tags";
+import { query, supabaseRequest } from "@/lib/db";
 import { normalizeTag, tagKey } from "@/lib/tagUtils";
 
 export interface SubmissionSummary {
@@ -17,226 +11,67 @@ export interface SubmissionSummary {
   tag_key: string | null;
   tags: string[];
 }
-
 export type SubmissionDetails = SubmissionSummary;
+export interface NewSubmission { name: string; message: string; from: string | null; track: string | null; tags: Array<{ tag: string; key: string }> }
+export interface PaginatedSubmissions { items: SubmissionSummary[]; total: number; page: number; page_size: number; total_pages: number }
+type RawSubmission = Omit<SubmissionSummary, "tags"> & { submission_tags?: Array<{ tag: string; tag_key: string }> };
 
-export interface NewSubmission {
-  name: string;
-  message: string;
-  from: string | null;
-  track: string | null;
-  tags: Array<{ tag: string; key: string }>;
-}
-
-export interface PaginatedSubmissions {
-  items: SubmissionSummary[];
-  total: number;
-  page: number;
-  page_size: number;
-  total_pages: number;
-}
-
-function summaryColumns(expressions: TagExpressions | null) {
-  const tagColumns = expressions
-    ? `${expressions.tag} AS tag, ${expressions.key} AS tag_key`
-    : `NULL AS tag, NULL AS tag_key`;
-  const tagsColumn = expressions?.hasManyTable
-    ? `(SELECT json_group_array(st.tag) FROM submission_tags st WHERE st.submission_id = submissions.id) AS tags`
-    : `NULL AS tags`;
-  return `id, name, message, "from", track, ${tagColumns}, ${tagsColumn}`;
-}
-
-function readTags(value: unknown, legacyTag: string | null) {
-  if (typeof value === "string") {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed.filter((tag): tag is string => typeof tag === "string");
-    } catch {
-      // Older rows are represented by the existing single tag column.
-    }
-  }
-  return legacyTag ? [legacyTag] : [];
-}
-
-function toSummary(row: Row): SubmissionSummary {
+function toSummary(row: RawSubmission): SubmissionSummary {
   const tag = normalizeTag(row.tag);
-  return {
-    id: Number(row.id),
-    name: String(row.name ?? ""),
-    message: String(row.message ?? ""),
-    from: row.from ? String(row.from) : null,
-    track: row.track ? String(row.track) : null,
-    tag,
-    tag_key: row.tag_key ? String(row.tag_key).toLowerCase() : null,
-    tags: readTags(row.tags, tag),
-  };
+  return { id: Number(row.id), name: row.name ?? "", message: row.message ?? "", from: row.from || null, track: row.track || null,
+    tag, tag_key: row.tag_key?.toLowerCase() ?? null,
+    tags: row.submission_tags?.map((item) => item.tag) ?? (tag ? [tag] : []) };
 }
 
-function paginated(
-  items: SubmissionSummary[],
-  total: number,
-  page: number,
-  pageSize: number
-): PaginatedSubmissions {
-  return {
-    items,
-    total,
-    page,
-    page_size: pageSize,
-    total_pages: Math.max(1, Math.ceil(total / pageSize)),
-  };
+const columns = "id,name,message,from,track,tag,tag_key,submission_tags(tag,tag_key)";
+function tagEmbed(tag?: string | null) {
+  const key = tag ? tagKey(normalizeTag(tag) ?? "") : "";
+  return key ? { key, select: "submission_tags!inner(tag,tag_key)" } : { key: "", select: "submission_tags(tag,tag_key)" };
+}
+function pageResult(rows: RawSubmission[], total: number | null, page: number, pageSize: number): PaginatedSubmissions {
+  const count = total ?? rows.length;
+  return { items: rows.map(toSummary), total: count, page, page_size: pageSize, total_pages: Math.max(1, Math.ceil(count / pageSize)) };
 }
 
-function tagFilter(expressions: TagExpressions | null, tag?: string | null) {
-  if (!tag) return { clause: null as string | null, args: [] as string[] };
-  const key = tagKey(normalizeTag(tag) ?? "");
-  if (!key) return { clause: "1 = 0", args: [] };
-  if (!expressions) return { clause: "1 = 0", args: [] };
-  return expressions.hasManyTable
-    ? { clause: "EXISTS (SELECT 1 FROM submission_tags st WHERE st.submission_id = submissions.id AND st.tag_key = ?)", args: [key] }
-    : { clause: `${expressions.key} = ?`, args: [key] };
-}
-
-export async function listSubmissions(
-  page: number,
-  pageSize: number,
-  tag?: string | null
-): Promise<PaginatedSubmissions> {
-  const db = getDb();
-  const expressions = await getTagExpressions();
-  const filter = tagFilter(expressions, tag);
-  const where = filter.clause ? `WHERE ${filter.clause}` : "";
-  const columns = summaryColumns(expressions);
-
-  const [count, rows] = await Promise.all([
-    db.execute({
-      sql: `SELECT COUNT(*) AS total FROM submissions ${where}`,
-      args: filter.args,
-    }),
-    db.execute({
-      sql: `SELECT ${columns} FROM submissions ${where}
-            ORDER BY id DESC LIMIT ? OFFSET ?`,
-      args: [...filter.args, pageSize, (page - 1) * pageSize],
-    }),
-  ]);
-  const total = Number(count.rows[0]?.total ?? 0);
-
-  return paginated(rows.rows.map(toSummary), total, page, pageSize);
+export async function listSubmissions(page: number, pageSize: number, tag?: string | null): Promise<PaginatedSubmissions> {
+  const embed = tagEmbed(tag);
+  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), order: "id.desc", limit: pageSize, offset: (page - 1) * pageSize };
+  if (embed.key) params["submission_tags.tag_key"] = `eq.${embed.key}`;
+  const result = await supabaseRequest<RawSubmission[]>(`submissions?${query(params)}`, { prefer: "count=exact" });
+  return pageResult(result.data, result.count, page, pageSize);
 }
 
 export async function randomSubmissions(limit: number) {
-  const db = getDb();
-  const expressions = await getTagExpressions();
-  const result = await db.execute({
-    sql: `SELECT ${summaryColumns(expressions)} FROM submissions ORDER BY RANDOM() LIMIT ?`,
-    args: [limit],
-  });
-  return result.rows.map(toSummary);
+  const { data: rows } = await supabaseRequest<RawSubmission[]>("rpc/random_submissions", { method: "POST", body: { p_limit: limit } });
+  const ids = rows.map((row) => row.id);
+  if (!ids.length) return [];
+  const tags = await supabaseRequest<Array<{ submission_id: number; tag: string }>>(`submission_tags?${query({ select: "submission_id,tag", submission_id: `in.(${ids.join(",")})` })}`);
+  const byId = new Map<number, string[]>();
+  for (const item of tags.data) byId.set(item.submission_id, [...(byId.get(item.submission_id) ?? []), item.tag]);
+  return rows.map((row) => toSummary({ ...row, submission_tags: (byId.get(row.id) ?? []).map((tag) => ({ tag, tag_key: "" })) }));
 }
 
-// Case-insensitive match on the recipient's name, longest messages first,
-// with an optional single group tag. Paging and filtering happen in the
-// database so Browse never loads untagged or unrelated rows into the browser.
-export async function searchSubmissions(
-  query: string,
-  page: number,
-  pageSize: number,
-  tag?: string | null
-): Promise<PaginatedSubmissions> {
-  const db = getDb();
-  const expressions = await getTagExpressions();
-  const clauses = [`name LIKE ? ESCAPE '\\'`];
-  const args: Array<string | number> = [
-    `%${query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`,
-  ];
-
-  const filter = tagFilter(expressions, tag);
-  if (filter.clause) {
-    clauses.push(filter.clause);
-    args.push(...filter.args);
-  }
-  const where = `WHERE ${clauses.join(" AND ")}`;
-
-  const [count, rows] = await Promise.all([
-    db.execute({ sql: `SELECT COUNT(*) AS total FROM submissions ${where}`, args }),
-    db.execute({
-      sql: `SELECT ${summaryColumns(expressions)} FROM submissions ${where}
-            ORDER BY LENGTH(message) DESC, id DESC
-            LIMIT ? OFFSET ?`,
-      args: [...args, pageSize, (page - 1) * pageSize],
-    }),
-  ]);
-  const total = Number(count.rows[0]?.total ?? 0);
-
-  return paginated(rows.rows.map(toSummary), total, page, pageSize);
+export async function searchSubmissions(search: string, page: number, pageSize: number, tag?: string | null): Promise<PaginatedSubmissions> {
+  const escaped = search.replace(/[\\%_*]/g, (value) => `\\${value}`);
+  const embed = tagEmbed(tag);
+  const params: Record<string, string | number> = { select: columns.replace("submission_tags(tag,tag_key)", embed.select), name: `ilike.*${escaped}*`, order: "message_length.desc,id.desc", limit: pageSize, offset: (page - 1) * pageSize };
+  if (embed.key) params["submission_tags.tag_key"] = `eq.${embed.key}`;
+  const result = await supabaseRequest<RawSubmission[]>(`submissions?${query(params)}`, { prefer: "count=exact" });
+  return pageResult(result.data, result.count, page, pageSize);
 }
 
-export async function getSubmission(
-  id: number
-): Promise<SubmissionDetails | null> {
-  const expressions = await getTagExpressions();
-  const result = await getDb().execute({
-    sql: `SELECT ${summaryColumns(expressions)} FROM submissions WHERE id = ?`,
-    args: [id],
-  });
-  const row = result.rows[0];
-  if (!row) return null;
-  return toSummary(row);
+export async function getSubmission(id: number): Promise<SubmissionDetails | null> {
+  const result = await supabaseRequest<RawSubmission[]>(`submissions?${query({ select: columns, id: `eq.${id}`, limit: 1 })}`);
+  return result.data[0] ? toSummary(result.data[0]) : null;
 }
 
-export async function createSubmission(
-  data: NewSubmission
-): Promise<number> {
-  const expressions = await getTagExpressions();
-  if (!expressions) {
-    if (data.tags.length) throw new TagStorageUnavailableError();
-
-    const result = await getDb().execute({
-      sql: `INSERT INTO submissions (name, message, "from", track) VALUES (?, ?, ?, ?)`,
-      args: [data.name, data.message, data.from, data.track],
-    });
-    return Number(result.lastInsertRowid);
-  }
-  if (data.tags.length > 1 && !expressions.hasManyTable) throw new TagStorageUnavailableError();
-
-  const columns = `name, message, "from", track, tag`;
-  const placeholders = `?, ?, ?, ?, ?`;
-  const args: Array<string | null> = [
-    data.name,
-    data.message,
-    data.from,
-    data.track,
-    data.tags[0]?.tag ?? null,
-  ];
-
-  if (expressions.hasKeyColumn) {
-    const insert = `INSERT INTO submissions (${columns}, tag_key)
-                    VALUES (${placeholders}, ?)`;
-    const result = await getDb().execute({ sql: insert, args: [...args, data.tags[0]?.key ?? null] });
-    const id = Number(result.lastInsertRowid);
-    if (expressions.hasManyTable) {
-      for (const tag of data.tags) {
-        await getDb().execute({
-          sql: "INSERT OR IGNORE INTO submission_tags (submission_id, tag, tag_key) VALUES (?, ?, ?)",
-          args: [id, tag.tag, tag.key],
-        });
-      }
-    }
-    return id;
-  }
-
-  const result = await getDb().execute({
-    sql: `INSERT INTO submissions (${columns}) VALUES (${placeholders})`,
-    args,
-  });
-  const id = Number(result.lastInsertRowid);
-  if (expressions.hasManyTable) {
-    for (const tag of data.tags) {
-      await getDb().execute({
-        sql: "INSERT OR IGNORE INTO submission_tags (submission_id, tag, tag_key) VALUES (?, ?, ?)",
-        args: [id, tag.tag, tag.key],
-      });
-    }
-  }
+export async function createSubmission(data: NewSubmission): Promise<number> {
+  const result = await supabaseRequest<Array<{ id: number }>>("submissions", { method: "POST", prefer: "return=representation", body: {
+    name: data.name, message: data.message, from: data.from, track: data.track,
+    tag: data.tags[0]?.tag ?? null, tag_key: data.tags[0]?.key ?? null,
+  } });
+  const id = result.data[0]?.id;
+  if (!id) throw new Error("Supabase did not return the new story ID");
+  if (data.tags.length) await supabaseRequest("submission_tags", { method: "POST", prefer: "resolution=ignore-duplicates,return=minimal", body: data.tags.map((tag) => ({ submission_id: id, tag: tag.tag, tag_key: tag.key })) });
   return id;
 }

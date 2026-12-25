@@ -64,32 +64,17 @@ The screenshots use sample stories.
 
    ```dotenv
    NEXT_PUBLIC_SITE_URL=http://localhost:3000
-   TURSO_DATABASE_URL=file:local.db
-   TURSO_AUTH_TOKEN=
+   SUPABASE_URL=https://<project-ref>.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY=
    SPOTIFY_CLIENT_ID=
    SPOTIFY_CLIENT_SECRET=
    NEXT_PUBLIC_TURNSTILE_SITE_KEY=
    TURNSTILE_SECRET_KEY=
    ```
 
-   Use a `libsql://` URL and a token for hosted Turso. Supply Spotify credentials for song search and a Turnstile site key and secret to submit stories.
+   Keep the Supabase service role key server-only. Supply Spotify credentials for song search and a Turnstile site key and secret to submit stories.
 
-3. If you’re starting with an empty local database, run the following from the repository root with the SQLite CLI. For an existing database, apply only the migrations it still needs.
-
-   ```sql
-   -- Open with: sqlite3 local.db
-   CREATE TABLE submissions (
-     id INTEGER PRIMARY KEY AUTOINCREMENT,
-     name TEXT NOT NULL,
-     message TEXT NOT NULL,
-     "from" TEXT,
-     track TEXT,
-     emotion INTEGER
-   );
-   .read migrations/001_story_tags.sql
-   .read migrations/002_story_shares.sql
-   .read migrations/003_multiple_story_tags.sql
-   ```
+3. Review and apply `migrations/004_supabase_postgres.sql` in the Supabase SQL Editor. It creates the PostgreSQL schema but does not migrate data. See `SUPABASE_MIGRATION.md` for the schema map and CSV import instructions.
 
 4. Run `npm run dev` and open [localhost:3000](http://localhost:3000). To run a production build locally, use `npm run build` followed by `npm start`.
 

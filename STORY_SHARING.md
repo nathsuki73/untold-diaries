@@ -87,7 +87,7 @@ Official references:
 ## Configuration
 
 - `NEXT_PUBLIC_SITE_URL`: canonical public origin used in generated links.
-- `TURSO_DATABASE_URL` and `TURSO_AUTH_TOKEN`: existing hosted database.
+- `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`: server-only Supabase database access.
 - No Meta App ID, App Secret, access token, or client-side secret is needed for
   this website-first flow.
 
