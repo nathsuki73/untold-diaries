@@ -741,10 +741,10 @@ export default function Submit() {
           tabIndex={-1}
           aria-label="Story preview"
           aria-describedby="story-preview-note"
-          className="story-card-enter relative z-10 w-full bg-accent-strong text-sm text-on-accent outline-none"
+          className="story-card-enter relative z-10 w-full bg-accent-strong text-xs text-on-accent outline-none sm:text-sm"
         >
-          <div className="mx-auto grid w-full max-w-6xl grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-4 py-1 sm:px-6 lg:px-8">
-            <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-x-2 text-center">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-x-1 px-1 py-1 sm:gap-x-2 sm:px-6 lg:px-8">
+            <div className="col-start-2 row-start-1 flex items-center justify-center gap-x-1 whitespace-nowrap text-center sm:gap-x-2">
               <p id="story-preview-note">This is a preview.</p>
               <button
                 type="button"
