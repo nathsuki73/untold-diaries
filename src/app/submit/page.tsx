@@ -5,7 +5,7 @@ import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Music2, Send, Share2, X } from "lucide-react";
+import { Eye, Music2, Send, Share2, X } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import StoryAmbience from "@/components/StoryAmbience";
@@ -721,9 +721,10 @@ export default function Submit() {
             type="button"
             onClick={openPreview}
             disabled={!ready}
-            className="inline-flex h-11 flex-1 items-center justify-center rounded-lg border border-line px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-line px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-wait disabled:opacity-60 sm:flex-none"
           >
             Preview
+            <Eye size={16} aria-hidden="true" />
           </button>
         </div>
         <p className="mt-4 text-xs leading-5 text-muted">
