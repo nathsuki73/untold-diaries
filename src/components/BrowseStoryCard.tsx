@@ -2,6 +2,10 @@
 
 import Link from "next/link";
 import { Music2 } from "lucide-react";
+import { countStoryCharacters } from "@/lib/storyMessage";
+import SpotifyTrackSkeleton from "./SpotifyTrackSkeleton";
+
+const MAX_UNCLAMPED_MESSAGE_LENGTH = 180;
 
 export type BrowseStory = {
   id: number;
@@ -44,6 +48,7 @@ export default function BrowseStoryCard({
 }) {
   const recipient = story.name?.trim() || "";
   const message = story.message?.trim();
+  const longMessage = message && countStoryCharacters(message) > MAX_UNCLAMPED_MESSAGE_LENGTH;
   const sender = story.from?.trim();
   const rawDate =
     story.created_at ??
@@ -81,32 +86,23 @@ export default function BrowseStoryCard({
         {recipient && (
           <div className="min-w-0">
             <p className="text-xs text-muted">To</p>
-            <h2 className="truncate font-serif text-2xl leading-snug text-ink transition-colors group-hover:text-accent">
+            <h2 className="truncate font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
               {recipient}
             </h2>
           </div>
         )}
 
-        {(sender || (!compact && date)) && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-            {sender && (
-              <p className="truncate">
-                From <span className="font-medium text-ink">{sender}</span>
-              </p>
-            )}
-            {!compact && date && rawDate && (
-              <p>
-                Date{" "}
-                <time dateTime={rawDate} className="font-medium text-ink">
-                  {date}
-                </time>
-              </p>
-            )}
-          </div>
+        {!compact && date && rawDate && (
+          <p className="mt-3 text-xs text-muted">
+            Date{" "}
+            <time dateTime={rawDate} className="font-medium text-ink">
+              {date}
+            </time>
+          </p>
         )}
 
         {message && (
-          <p className={`my-3 [overflow-wrap:anywhere] text-ink ${compact ? "line-clamp-4 text-sm leading-[1.55]" : "line-clamp-3 text-[15px] leading-7"}`}>
+          <p className={`my-3 [overflow-wrap:anywhere] text-ink ${compact ? "text-sm leading-[1.55]" : "text-[15px] leading-7"} ${longMessage ? (compact ? "line-clamp-4" : "line-clamp-3") : ""}`}>
             {message}
           </p>
         )}
@@ -128,7 +124,7 @@ export default function BrowseStoryCard({
         )}
 
         <div className="mt-auto shrink-0 border-t border-line pt-3">
-          {pending && hasTrack ? <div aria-label="Loading song" className="skeleton h-10" /> : (
+          {pending && hasTrack ? <SpotifyTrackSkeleton variant={compact ? "compact-result" : "result"} /> : (
           <div className="flex items-center gap-3">
             {!hasTrack ? (
               <img src={`/kit/${["irises", "open-window", "still-water", "high-tide"][story.id % 4]}.webp`} alt="" loading="lazy" className="size-10 rounded-md object-cover" />
@@ -161,6 +157,12 @@ export default function BrowseStoryCard({
             </div>
           </div>)}
         </div>
+
+        {sender && (
+          <p className="mt-3 text-right text-xs text-muted [overflow-wrap:anywhere]">
+            From {sender}
+          </p>
+        )}
       </div>
     </article>
   );

@@ -1,15 +1,21 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Send } from "lucide-react";
+import { Eye, Music2, Send, Share2, X } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
+import StoryAmbience from "@/components/StoryAmbience";
+import StoryEnvelope from "@/components/StoryEnvelope";
+import StoryLetter from "@/components/StoryLetter";
+import { StoryViewIntro } from "@/components/StoryViewHeader";
+import { pausePreview } from "@/lib/spotifyPreviewPlayer";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
+import { MAX_STORY_LENGTH, parseStoryMessage, scanStoryTokens, type MessageCommand } from "@/lib/storyMessage";
 
 type Artist = {
   name: string;
@@ -28,8 +34,7 @@ type OptionType = {
   track: Track;
 };
 
-type MessageCommand = "to" | "from";
-const MAX_MESSAGE_LENGTH = 5000;
+const MAX_DRAFT_LENGTH = 5000;
 
 type CommandSuggestion = {
   start: number;
@@ -42,48 +47,51 @@ type CommandSuggestion = {
 type TagSuggestion = { key: string; tag: string; count: number };
 type TagMenu = { start: number; end: number; query: string; left: number; top: number };
 
-function getCommandSuggestion(value: string, caret: number): Omit<CommandSuggestion, "left" | "top"> | null {
+function PreviewShareButton() {
+  const [showNotice, setShowNotice] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setShowNotice((visible) => !visible)}
+        onBlur={() => setShowNotice(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setShowNotice(false);
+        }}
+        aria-expanded={showNotice}
+        aria-controls={showNotice ? "preview-share-notice" : undefined}
+        className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
+      >
+        <Share2 size={16} aria-hidden="true" />
+        Share
+      </button>
+      {showNotice && (
+        <p
+          id="preview-share-notice"
+          role="alert"
+          className="story-card-enter pointer-events-none absolute right-0 bottom-full z-10 mb-2 w-max max-w-[min(15rem,calc(100dvw-5rem))] rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm after:absolute after:right-8 after:-bottom-1 after:size-2 after:rotate-45 after:border-r after:border-b after:border-line after:bg-surface"
+        >
+          You can’t share a preview.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function getCommandSuggestion(value: string, caret: number, tokens: ReturnType<typeof scanStoryTokens>): Omit<CommandSuggestion, "left" | "top"> | null {
   const beforeCaret = value.slice(0, caret);
   const token = beforeCaret.match(/(?:^|\s)(\S+)$/)?.[1]?.toLowerCase();
   const command = token && (["to", "from"] as const).find((candidate) => candidate.startsWith(token));
   if (!command) return null;
 
-  const existingCommands = [...value.matchAll(/(?:^|\s)(to|from):(?:"[^"\r\n]*"|[^\s#]*)/giu)];
-  if (existingCommands.some((match) => match[1].toLowerCase() === command)) return null;
+  if (tokens.some((item) => item.kind === "command" && item.command === command)) return null;
 
   return {
     start: caret - token.length,
     end: caret,
     command,
   };
-}
-
-function removeDuplicateCommands(value: string, caret: number) {
-  const seen = new Set<string>();
-  const duplicateSpans: Array<{ start: number; end: number }> = [];
-
-  for (const match of value.matchAll(/(?:^|\s)(to|from):(?:(?:\s+)(?:"[^"\r\n]*"|[^\s#]+)|[^\s#]*)/giu)) {
-    const command = match[1].toLowerCase();
-    if (seen.has(command)) {
-      duplicateSpans.push({
-        start: match.index! + match[0].indexOf(match[1]),
-        end: match.index! + match[0].length,
-      });
-    } else {
-      seen.add(command);
-    }
-  }
-
-  let nextValue = value;
-  let nextCaret = caret;
-  for (const span of duplicateSpans.reverse()) {
-    if (span.start < caret) {
-      nextCaret -= Math.min(caret, span.end) - span.start;
-    }
-    nextValue = `${nextValue.slice(0, span.start)}${nextValue.slice(span.end)}`;
-  }
-
-  return { value: nextValue, caret: nextCaret };
 }
 
 function getCaretPosition(textarea: HTMLTextAreaElement, index: number) {
@@ -122,84 +130,27 @@ function getCaretPosition(textarea: HTMLTextAreaElement, index: number) {
   return position;
 }
 
-function renderMessageOverlay(value: string) {
-  const commandPattern = /\b(?:to|from):(?=\s|$)|#[\p{L}\p{N}_-]{1,60}(?=\s|$)/giu;
+function renderMessageOverlay(value: string, tokens: ReturnType<typeof scanStoryTokens>) {
   const pieces: React.ReactNode[] = [];
   let lastIndex = 0;
 
-  for (const match of value.matchAll(commandPattern)) {
-    const index = match.index!;
-    if (index > lastIndex) pieces.push(value.slice(lastIndex, index));
+  for (const token of tokens) {
+    const end = token.kind === "command" ? token.start + token.command.length + 1 : token.end;
+    if (token.start > lastIndex) pieces.push(value.slice(lastIndex, token.start));
     pieces.push(
       <span
-        key={`${index}-${match[0]}`}
+        key={token.start}
+        data-command-start={token.kind === "command" ? token.start : undefined}
         className="rounded-[4px] bg-accent/10 text-transparent outline outline-1 outline-accent/60"
       >
-        {match[0]}
+        {value.slice(token.start, end)}
       </span>
     );
-    lastIndex = index + match[0].length;
+    lastIndex = end;
   }
 
   if (lastIndex < value.length) pieces.push(value.slice(lastIndex));
   return pieces;
-}
-
-function readStoryCommands(value: string) {
-  const tagMatches = [...value.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]{1,60})(?=\s|$)/gu)];
-  const tags = [...new Map(tagMatches.map((match) => {
-    const tag = normalizeTag(match[1]);
-    return [tag?.toLowerCase() ?? "", tag];
-  }).filter((entry): entry is [string, string] => Boolean(entry[0] && entry[1]))).values()];
-  const spans = tagMatches.map((match) => {
-    const start = match.index! + match[0].indexOf("#");
-    return { start, end: start + match[0].trimStart().length };
-  });
-  const metadata: { to?: string; from?: string } = {};
-
-  const commandMatches = [...value.matchAll(/(?:^|\s)(to|from):\s*(?:"([^"\r\n]{1,100})"|([^\s#]+))/giu)];
-  const commandCounts = commandMatches.reduce<Record<MessageCommand, number>>(
-    (counts, match) => {
-      const command = match[1].toLowerCase() as MessageCommand;
-      counts[command] += 1;
-      return counts;
-    },
-    { to: 0, from: 0 }
-  );
-  if (commandCounts.to > 1 || commandCounts.from > 1) return null;
-
-  for (const match of commandMatches) {
-    const start = match.index! + match[0].indexOf(match[1]);
-    const end = match.index! + match[0].length;
-    const command = match[1].toLowerCase() as MessageCommand;
-    metadata[command] = (match[2] ?? match[3] ?? "").trim();
-    spans.push({ start, end });
-  }
-
-  let message = value;
-  for (const span of spans.sort((left, right) => right.start - left.start)) {
-    message = `${message.slice(0, span.start)} ${message.slice(span.end)}`;
-  }
-  message = message.replace(/\s+/g, " ").trim();
-
-  return message
-    ? { tags, message, to: metadata.to ?? "", from: metadata.from ?? "" }
-    : null;
-}
-
-function getMessageValidationError(value: string) {
-  const commands = [...value.matchAll(/(?:^|\s)(to|from):\s*(?:"[^"\r\n]*"|[^\s#]+)/giu)];
-  const counts = commands.reduce<Record<MessageCommand, number>>(
-    (result, match) => {
-      result[match[1].toLowerCase() as MessageCommand] += 1;
-      return result;
-    },
-    { to: 0, from: 0 }
-  );
-  if (counts.to > 1 || counts.from > 1) {
-    return "Use only one to: command and one from: command.";
-  }
-  return "Write a message.";
 }
 
 export default function Submit() {
@@ -220,12 +171,95 @@ export default function Submit() {
   const [tagMenu, setTagMenu] = useState<TagMenu | null>(null);
   const [tagSuggestions, setTagSuggestions] = useState<TagSuggestion[]>([]);
   const [selectedTrack, setSelectedTrack] = useState<OptionType | null>(null);
+  const [previewing, setPreviewing] = useState(false);
   const [showVerification, setShowVerification] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [validationAttempted, setValidationAttempted] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const messageRef = useRef<HTMLTextAreaElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const commandErrorRef = useRef<HTMLParagraphElement>(null);
+  const previewBannerRef = useRef<HTMLElement>(null);
+  const previewButtonRef = useRef<HTMLButtonElement>(null);
+  const submittingRef = useRef(false);
+
+  const tokens = scanStoryTokens(message);
+  const draft = parseStoryMessage(message, tokens);
+  const draftTags = draft.ok ? draft.story.tags : [];
+  const tags = linkedTag && !draftTags.some((tag) => tag.toLowerCase() === linkedTag.toLowerCase())
+    ? [...draftTags, linkedTag]
+    : draftTags;
+  const overLimit = draft.messageLength > MAX_STORY_LENGTH;
+  const messageError = !draft.ok && (validationAttempted || "duplicate" in draft || "limitExceeded" in draft) ? draft.error : null;
+  const commandErrorStart = messageError && !draft.ok && "commandStart" in draft ? draft.commandStart : undefined;
+  const songError = validationAttempted && draft.ok && !selectedTrack ? "Choose a song for your story." : null;
+
+  useLayoutEffect(() => {
+    const textarea = messageRef.current;
+    const overlay = overlayRef.current;
+    const overlayText = overlay?.firstElementChild;
+    if (!textarea || !overlay || !(overlayText instanceof HTMLElement)) return;
+
+    const bubble = commandErrorRef.current;
+    const command = overlay.querySelector(`[data-command-start="${commandErrorStart}"]`);
+    const editor = textarea.parentElement;
+    const updatePosition = () => {
+      overlay.style.width = `${textarea.clientWidth}px`;
+      overlay.style.height = `${textarea.clientHeight}px`;
+      overlayText.style.transform = `translateY(-${textarea.scrollTop}px)`;
+      if (!bubble || !editor || !command) return;
+
+      const anchor = command.getClientRects()[0];
+      const field = overlay.getBoundingClientRect();
+      if (!anchor || anchor.top < field.top || anchor.bottom > field.bottom) {
+        bubble.dataset.placement = "detached";
+        bubble.style.removeProperty("left");
+        bubble.style.removeProperty("top");
+        return;
+      }
+
+      const bounds = editor.getBoundingClientRect();
+      const gap = 9;
+      const center = (anchor.left + anchor.right) / 2 - bounds.left;
+      const left = Math.max(0, Math.min(center - bubble.offsetWidth / 2, bounds.width - bubble.offsetWidth));
+      const above = anchor.top - bubble.offsetHeight - gap >= 4;
+      const top = above ? anchor.top - bubble.offsetHeight - gap : anchor.bottom + gap;
+      bubble.dataset.placement = above ? "above" : "below";
+      bubble.style.left = `${left}px`;
+      bubble.style.top = `${top - bounds.top}px`;
+      bubble.style.setProperty("--arrow-left", `${Math.max(9, Math.min(center - left, bubble.offsetWidth - 9))}px`);
+    };
+
+    updatePosition();
+    const observer = new ResizeObserver(updatePosition);
+    observer.observe(textarea);
+    textarea.addEventListener("scroll", updatePosition, { passive: true });
+    if (bubble) {
+      window.addEventListener("scroll", updatePosition, { passive: true });
+      window.addEventListener("resize", updatePosition);
+    }
+    return () => {
+      observer.disconnect();
+      textarea.removeEventListener("scroll", updatePosition);
+      window.removeEventListener("scroll", updatePosition);
+      window.removeEventListener("resize", updatePosition);
+    };
+  }, [message, messageError, commandErrorStart, submitting]);
+
+  const changeMessage = (value: string) => {
+    setMessage(value);
+    setShowVerification(false);
+    setSubmitError(null);
+  };
 
   const updateCommandSuggestion = (value: string, caret: number) => {
+    const nextTokens = scanStoryTokens(value);
+    if (nextTokens.some((token) => token.kind === "command" && caret > token.start && caret <= token.end)) {
+      setCommandSuggestion(null);
+      setTagMenu(null);
+      return;
+    }
+
     const beforeCaret = value.slice(0, caret);
     const tagMatch = beforeCaret.match(/(?:^|\s)(#[\p{L}\p{N}_-]{0,60})$/u);
     if (tagMatch && messageRef.current) {
@@ -237,7 +271,7 @@ export default function Submit() {
     }
 
     setTagMenu(null);
-    const suggestion = getCommandSuggestion(value, caret);
+    const suggestion = getCommandSuggestion(value, caret, nextTokens);
     if (!suggestion || !messageRef.current) {
       setCommandSuggestion(null);
       return;
@@ -275,21 +309,29 @@ export default function Submit() {
   }, [tagQuery]);
 
 
+  const validateDraft = () => {
+    setValidationAttempted(true);
+    if (!draft.ok || !selectedTrack) {
+      setShowVerification(false);
+      if (draft.ok) {
+        document.getElementById("song")?.focus();
+      } else {
+        const textarea = messageRef.current;
+        textarea?.focus({ preventScroll: true });
+        textarea?.scrollIntoView({ block: "center", behavior: "instant" });
+      }
+      return null;
+    }
+    return { story: draft.story, trackId: selectedTrack.track.id };
+  };
+
   const shareStory = async (captchaToken: string) => {
-    if (submitting) return;
+    if (!showVerification || submittingRef.current) return;
+    const submission = validateDraft();
+    if (!submission) return;
+    const { story, trackId } = submission;
 
-    const story = readStoryCommands(message);
-    if (!story) {
-      setSubmitError(getMessageValidationError(message));
-      document.getElementById("message")?.focus();
-      return;
-    }
-    if (story.to.length > 100 || story.from.length > 100) {
-      setSubmitError("Names in to: and from: commands can be up to 100 characters.");
-      document.getElementById("message")?.focus();
-      return;
-    }
-
+    submittingRef.current = true;
     setShowVerification(false);
     setSubmitting(true);
     setSubmitError(null);
@@ -301,11 +343,9 @@ export default function Submit() {
           name: story.to,
           message: story.message,
           from: story.from,
-          tags: linkedTag && !story.tags.some(tag => tag.toLowerCase() === linkedTag.toLowerCase())
-            ? [...story.tags, linkedTag]
-            : story.tags,
+          tags,
           captcha: captchaToken,
-          track: selectedTrack ? selectedTrack.track.id : null,
+          track: trackId,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -314,6 +354,7 @@ export default function Submit() {
         setSubmitError(
           data.error || "Couldn’t share your story. Please try again."
         );
+        submittingRef.current = false;
         setSubmitting(false);
         return;
       }
@@ -321,22 +362,38 @@ export default function Submit() {
       router.replace(`/view?id=${data.id}`);
     } catch {
       setSubmitError("Couldn’t reach the server. Please try again.");
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
 
-  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (submitting) return;
+    if (submittingRef.current) return;
+    setSubmitError(null);
+    if (!validateDraft()) return;
+    setShowVerification(true);
+  };
 
-    if (!readStoryCommands(message)) {
-      setSubmitError(getMessageValidationError(message));
-      document.getElementById("message")?.focus();
+  const openPreview = () => {
+    if (!draft.ok) {
+      validateDraft();
       return;
     }
+    setCommandSuggestion(null);
+    setTagMenu(null);
+    setShowVerification(false);
+    pausePreview();
+    setPreviewing(true);
+    requestAnimationFrame(() => {
+      previewBannerRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
+  };
 
-    setSubmitError(null);
-    setShowVerification(true);
+  const closePreview = () => {
+    setPreviewing(false);
+    requestAnimationFrame(() => previewButtonRef.current?.focus());
   };
 
   const insertMessageCommand = (command: MessageCommand) => {
@@ -349,7 +406,7 @@ export default function Submit() {
     const nextMessage = `${before}${insertion}${after}`;
     const nextCaret = before.length + insertion.length;
 
-    setMessage(nextMessage);
+    changeMessage(nextMessage);
     setCommandSuggestion(null);
     requestAnimationFrame(() => {
       messageRef.current?.focus();
@@ -364,7 +421,7 @@ export default function Submit() {
     const insertion = `#${tag} `;
     const nextMessage = `${before}${insertion}${after}`;
     const nextCaret = before.length + insertion.length;
-    setMessage(nextMessage);
+    changeMessage(nextMessage);
     setTagMenu(null);
     requestAnimationFrame(() => {
       messageRef.current?.focus();
@@ -384,25 +441,69 @@ export default function Submit() {
     </main>
   );
 
-  return (
+  const track = selectedTrack?.track;
+
+  const composer = (
     <main
       id="main"
-      className="mx-auto w-full max-w-3xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
+      className={`relative isolate mx-auto w-full px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14 ${previewing ? "story-page max-w-4xl" : "max-w-3xl"}`}
     >
-      <header className="page-intro">
-        <div>
-          <h1>Share a <em>story</em></h1>
-          <p>Your note will be public. Leave out private details.</p>
-        </div>
-        <div className="writing-set">
-          <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
-          <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
+      <StoryAmbience trackId={track?.id} artworkUrl={track?.image} seed="story-preview" active={previewing} />
+      <header className="page-intro relative z-10">
+        {previewing ? (
+          <StoryViewIntro />
+        ) : (
+          <div>
+            <h1>Share a <em>story</em></h1>
+            <p>Your note will be public. Leave out private details.</p>
+          </div>
+        )}
+        <div aria-hidden="true" className="grid shrink-0 place-items-center">
+          <div className={`writing-set col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-0" : "opacity-100"}`}>
+            <FadeImage src="/kit/ink-bottle.webp" width={74} height={80} alt="" />
+            <FadeImage src="/kit/quill.webp" width={114} height={120} alt="" />
+          </div>
+          <div className={`col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${previewing ? "opacity-100" : "opacity-0"}`}>
+            <StoryEnvelope />
+          </div>
         </div>
       </header>
 
+      {previewing && draft.ok && (
+        <div className="relative z-10">
+          <StoryLetter
+            preview
+            recipient={draft.story.to}
+            sender={draft.story.from}
+            message={draft.story.message}
+            tags={tags}
+            actions={<PreviewShareButton />}
+            song={track ? (
+              <div className="story-song-enter flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface-raised p-3 sm:gap-4 sm:p-4">
+                {track.image ? (
+                  <Image src={track.image} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-md border border-line text-muted">
+                    <Music2 size={22} />
+                  </span>
+                )}
+                <div className="min-w-0 [overflow-wrap:anywhere]">
+                  <p className="font-medium text-ink">{track.name}</p>
+                  {track.artists.length > 0 && (
+                    <p className="mt-1 text-sm text-muted">{track.artists.map(({ name }) => name).join(", ")}</p>
+                  )}
+                </div>
+              </div>
+            ) : undefined}
+          />
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
-        className="story-form mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7"
+        noValidate
+        hidden={previewing}
+        className="story-form relative z-10 mt-6 rounded-2xl border border-line bg-surface p-5 sm:p-7"
       >
         <div className="space-y-5">
           <div>
@@ -412,22 +513,26 @@ export default function Submit() {
             >
               Message
             </label>
-            <div className="relative">
+            <div className="relative mt-2">
               <div
+                ref={overlayRef}
                 aria-hidden="true"
-                className="pointer-events-none absolute inset-x-px bottom-0 top-[9px] z-[1] overflow-hidden whitespace-pre-wrap break-words rounded-lg px-3 py-3 text-base leading-6 text-transparent"
-                style={{ transform: `translateY(-${messageRef.current?.scrollTop ?? 0}px)` }}
+                className="pointer-events-none absolute inset-x-px top-px z-[1] overflow-hidden rounded-lg text-transparent"
               >
-                {renderMessageOverlay(message)}
+                <div className="whitespace-pre-wrap break-words px-3 py-3 text-base leading-6">
+                  {renderMessageOverlay(message, tokens)}
+                </div>
               </div>
               <textarea
                 ref={messageRef}
                 id="message"
                 disabled={!ready}
                 rows={7}
-                maxLength={MAX_MESSAGE_LENGTH}
+                maxLength={MAX_DRAFT_LENGTH}
                 required
                 placeholder="Write your note. Add #tags to group it (optional)."
+                aria-invalid={messageError ? true : undefined}
+                aria-describedby={messageError ? "message-error" : undefined}
                 aria-autocomplete="list"
                 aria-controls={commandSuggestion ? "message-command-list" : tagMenu ? "message-tag-list" : undefined}
                 aria-activedescendant={
@@ -437,31 +542,20 @@ export default function Submit() {
                       ? `message-tag-${tagSuggestions[0].key}`
                       : undefined
                 }
-                className="relative z-0 mt-2 w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-base leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
+                className="relative z-0 block w-full resize-y rounded-lg border border-line bg-surface-raised px-3 py-3 text-base leading-6 text-ink caret-ink selection:bg-accent/20 selection:text-ink transition-colors placeholder:text-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/30"
                 value={message}
                 onBlur={() => {
                   setCommandSuggestion(null);
                   setTagMenu(null);
                 }}
                 onChange={(event) => {
-                  const normalized = removeDuplicateCommands(
-                    event.target.value,
-                    event.currentTarget.selectionStart
-                  );
-                  const nextMessage = normalized.value;
-                  setMessage(nextMessage);
-                  updateCommandSuggestion(nextMessage, normalized.caret);
-                  if (nextMessage !== event.target.value) {
-                    requestAnimationFrame(() => {
-                      messageRef.current?.setSelectionRange(normalized.caret, normalized.caret);
-                    });
-                  }
+                  const { value, selectionStart } = event.currentTarget;
+                  changeMessage(value);
+                  updateCommandSuggestion(value, selectionStart);
                 }}
                 onScroll={(event) => {
                   const textarea = event.currentTarget;
-                  const overlay = textarea.parentElement?.querySelector<HTMLElement>("[aria-hidden='true']");
-                  if (overlay) overlay.style.transform = `translateY(-${textarea.scrollTop}px)`;
-                  if (commandSuggestion) {
+                  if (commandSuggestion || tagMenu) {
                     updateCommandSuggestion(textarea.value, textarea.selectionStart);
                   }
                 }}
@@ -483,6 +577,17 @@ export default function Submit() {
                   }
                 }}
               />
+              {commandErrorStart !== undefined && (
+                <p
+                  key={messageError}
+                  ref={commandErrorRef}
+                  id="message-error"
+                  role="alert"
+                  className="command-error-bubble motion-safe:animate-[story-reveal_180ms_ease-out_both]"
+                >
+                  {messageError}
+                </p>
+              )}
               {commandSuggestion && (
                 <div
                   id="message-command-list"
@@ -557,16 +662,29 @@ export default function Submit() {
                 #{linkedTag} <span aria-label="Remove tag">×</span>
               </button>
             )}
-            <p className="mt-1 text-right text-xs text-muted" aria-live="polite">
-              {message.length} / {MAX_MESSAGE_LENGTH} characters
+            <p className={`mt-1 text-right text-xs ${overLimit ? "text-danger" : "text-muted"}`} aria-live="polite">
+              {draft.messageLength} / {MAX_STORY_LENGTH} characters
             </p>
+            {messageError && commandErrorStart === undefined && (
+              <p id="message-error" role="alert" className="mt-1 text-sm text-danger">{messageError}</p>
+            )}
           </div>
 
           <div>
             <label htmlFor="song" className="block text-sm font-medium text-ink">
               Song
             </label>
-            <SearchBar setSelected={setSelectedTrack} />
+            <SearchBar
+              invalid={Boolean(songError)}
+              setSelected={(option) => {
+                setSelectedTrack(option);
+                setShowVerification(false);
+                setSubmitError(null);
+              }}
+            />
+            {songError && (
+              <p id="song-error" role="alert" className="mt-1 text-sm text-danger">{songError}</p>
+            )}
           </div>
 
           {showVerification && (
@@ -592,18 +710,66 @@ export default function Submit() {
           </p>
         )}
 
-        <button
-          type="submit"
-          disabled={!ready}
-          className="mt-6 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent-strong px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:w-auto"
-        >
-          Share story
-          <Send size={16} aria-hidden="true" />
-        </button>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <button
+            type="submit"
+            disabled={!ready}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-accent-strong px-5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+          >
+            Share story
+            <Send size={16} aria-hidden="true" />
+          </button>
+          <button
+            ref={previewButtonRef}
+            type="button"
+            onClick={openPreview}
+            disabled={!ready}
+            className="inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-line px-5 text-sm font-medium text-ink transition-colors hover:bg-surface-raised disabled:cursor-wait disabled:opacity-60 sm:flex-none"
+          >
+            Preview
+            <Eye size={16} aria-hidden="true" />
+          </button>
+        </div>
         <p className="mt-4 text-xs leading-5 text-muted">
           By sharing, you agree to the <Link className="underline" href="/terms">Terms</Link>. See our <Link className="underline" href="/privacy">Privacy Policy</Link>.
         </p>
       </form>
     </main>
+  );
+
+  return (
+    <>
+      {previewing && (
+        <aside
+          ref={previewBannerRef}
+          tabIndex={-1}
+          aria-label="Story preview"
+          aria-describedby="story-preview-note"
+          className="story-card-enter relative z-10 w-full bg-accent-strong text-xs text-on-accent outline-none sm:text-sm"
+        >
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-x-1 px-1 py-1 sm:gap-x-2 sm:px-6 lg:px-8">
+            <div className="col-start-2 row-start-1 flex items-center justify-center gap-x-1 whitespace-nowrap text-center sm:gap-x-2">
+              <p id="story-preview-note"><span className="max-[360px]:hidden">This is a </span><span className="max-[360px]:capitalize">preview.</span></p>
+              <button
+                type="button"
+                onClick={closePreview}
+                className="inline-flex min-h-9 items-center rounded-sm font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              >
+                Go back to editing
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={closePreview}
+              aria-label="Close preview"
+              className="col-start-3 row-start-1 grid size-11 place-items-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </div>
+        </aside>
+      )}
+      {composer}
+    </>
   );
 }
