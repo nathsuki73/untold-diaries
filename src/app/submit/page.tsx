@@ -5,7 +5,7 @@ import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Music2, Send, X } from "lucide-react";
+import { Music2, Send, Share2, X } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import StoryAmbience from "@/components/StoryAmbience";
@@ -46,6 +46,38 @@ type CommandSuggestion = {
 
 type TagSuggestion = { key: string; tag: string; count: number };
 type TagMenu = { start: number; end: number; query: string; left: number; top: number };
+
+function PreviewShareButton() {
+  const [showNotice, setShowNotice] = useState(false);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setShowNotice((visible) => !visible)}
+        onBlur={() => setShowNotice(false)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setShowNotice(false);
+        }}
+        aria-expanded={showNotice}
+        aria-controls={showNotice ? "preview-share-notice" : undefined}
+        className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-3 text-sm font-medium text-ink transition-colors hover:bg-surface-raised"
+      >
+        <Share2 size={16} aria-hidden="true" />
+        Share
+      </button>
+      {showNotice && (
+        <p
+          id="preview-share-notice"
+          role="alert"
+          className="story-card-enter pointer-events-none absolute right-0 bottom-full z-10 mb-2 w-max max-w-[min(15rem,calc(100dvw-5rem))] rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink shadow-sm after:absolute after:right-8 after:-bottom-1 after:size-2 after:rotate-45 after:border-r after:border-b after:border-line after:bg-surface"
+        >
+          You can’t share a preview.
+        </p>
+      )}
+    </div>
+  );
+}
 
 function getCommandSuggestion(value: string, caret: number, tokens: ReturnType<typeof scanStoryTokens>): Omit<CommandSuggestion, "left" | "top"> | null {
   const beforeCaret = value.slice(0, caret);
@@ -442,6 +474,7 @@ export default function Submit() {
             sender={draft.story.from}
             message={draft.story.message}
             tags={tags}
+            actions={<PreviewShareButton />}
             song={track ? (
               <div className="flex min-w-0 items-center gap-4 rounded-xl border border-line bg-surface-raised p-4">
                 {track.image ? (
