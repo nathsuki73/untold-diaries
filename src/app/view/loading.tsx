@@ -1,4 +1,4 @@
-import StoryViewHeader from "./StoryViewHeader";
+import StoryViewHeader from "@/components/StoryViewHeader";
 
 export default function StoryLoading() {
   return (

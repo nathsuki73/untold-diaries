@@ -1,7 +1,7 @@
 "use client";
 
 import StoryLoading from "./loading";
-import StoryViewHeader from "./StoryViewHeader";
+import StoryViewHeader from "@/components/StoryViewHeader";
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";

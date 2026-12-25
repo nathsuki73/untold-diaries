@@ -5,12 +5,13 @@ import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Music2, Send } from "lucide-react";
+import { Music2, Send, X } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import StoryAmbience from "@/components/StoryAmbience";
 import StoryEnvelope from "@/components/StoryEnvelope";
 import StoryLetter from "@/components/StoryLetter";
+import { StoryViewIntro } from "@/components/StoryViewHeader";
 import { pausePreview } from "@/lib/spotifyPreviewPlayer";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
@@ -146,7 +147,7 @@ export default function Submit() {
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const commandErrorRef = useRef<HTMLParagraphElement>(null);
-  const previewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previewBannerRef = useRef<HTMLElement>(null);
   const previewButtonRef = useRef<HTMLButtonElement>(null);
   const submittingRef = useRef(false);
 
@@ -352,7 +353,7 @@ export default function Submit() {
     setShowVerification(false);
     pausePreview();
     setPreviewing(true);
-    requestAnimationFrame(() => previewHeadingRef.current?.focus());
+    requestAnimationFrame(() => previewBannerRef.current?.focus());
   };
 
   const closePreview = () => {
@@ -415,14 +416,7 @@ export default function Submit() {
       <StoryAmbience artworkUrl={track?.image} seed={track?.id ?? "story-preview"} active={previewing} />
       <header className="page-intro relative z-10">
         {previewing ? (
-          <div className="story-card-enter min-w-0">
-            <h1 ref={previewHeadingRef} tabIndex={-1} className="scroll-mt-24 outline-none">
-              Story <em>preview</em>
-            </h1>
-            <button type="button" onClick={closePreview} className="mt-3 inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-ink hover:bg-surface-raised">
-              Cancel preview
-            </button>
-          </div>
+          <StoryViewIntro />
         ) : (
           <div>
             <h1>Share a <em>story</em></h1>
@@ -442,6 +436,32 @@ export default function Submit() {
 
       {previewing && draft.ok && (
         <div className="relative z-10">
+          <aside
+            ref={previewBannerRef}
+            tabIndex={-1}
+            aria-label="Story preview"
+            aria-describedby="story-preview-note"
+            className="story-card-enter mt-6 flex scroll-mt-24 items-center justify-between gap-2 rounded-xl bg-accent-strong py-1 pl-4 pr-2 text-sm text-on-accent outline-none"
+          >
+            <div className="flex flex-wrap items-center gap-x-2">
+              <p id="story-preview-note">This is a preview.</p>
+              <button
+                type="button"
+                onClick={closePreview}
+                className="inline-flex min-h-9 items-center rounded-sm font-medium underline underline-offset-2 hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              >
+                Go back to editing
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={closePreview}
+              aria-label="Close preview"
+              className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+            >
+              <X size={18} aria-hidden="true" />
+            </button>
+          </aside>
           <StoryLetter
             preview
             recipient={draft.story.to}
