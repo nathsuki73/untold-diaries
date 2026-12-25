@@ -52,11 +52,13 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
         ) : null}
       </div>
 
-      {song && <div className="mt-5 max-[360px]:-mx-2.5 sm:mt-6">{song}</div>}
-
       {signature && (
-        <p className="story-text-enter mt-5 text-right text-sm text-muted [overflow-wrap:anywhere] sm:mt-6">From {signature}</p>
+        <p className="story-text-enter mt-5 text-left text-sm text-muted [overflow-wrap:anywhere] sm:mt-6">
+          — From {signature}
+        </p>
       )}
+
+      {song && <div className="mt-5 max-[360px]:-mx-2.5 sm:mt-6">{song}</div>}
     </article>
   );
 }
