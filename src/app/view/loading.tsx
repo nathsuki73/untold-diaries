@@ -2,7 +2,7 @@ import StoryViewHeader from "@/components/StoryViewHeader";
 
 export default function StoryLoading() {
   return (
-    <main id="main" className="mx-auto w-full max-w-4xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14">
+    <main id="main" className="story-page mx-auto w-full max-w-4xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14">
       <StoryViewHeader />
       <div role="status" aria-label="Loading story" className="mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
         <div className="flex items-start justify-between gap-3">

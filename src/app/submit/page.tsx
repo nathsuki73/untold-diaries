@@ -385,7 +385,10 @@ export default function Submit() {
     setShowVerification(false);
     pausePreview();
     setPreviewing(true);
-    requestAnimationFrame(() => previewBannerRef.current?.focus());
+    requestAnimationFrame(() => {
+      previewBannerRef.current?.focus({ preventScroll: true });
+      window.scrollTo({ top: 0, behavior: "instant" });
+    });
   };
 
   const closePreview = () => {
@@ -443,9 +446,9 @@ export default function Submit() {
   const composer = (
     <main
       id="main"
-      className={`relative isolate mx-auto w-full px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14 ${previewing ? "max-w-4xl" : "max-w-3xl"}`}
+      className={`relative isolate mx-auto w-full px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14 ${previewing ? "story-page max-w-4xl" : "max-w-3xl"}`}
     >
-      <StoryAmbience artworkUrl={track?.image} seed={track?.id ?? "story-preview"} active={previewing} />
+      <StoryAmbience trackId={track?.id} artworkUrl={track?.image} seed="story-preview" active={previewing} />
       <header className="page-intro relative z-10">
         {previewing ? (
           <StoryViewIntro />
@@ -476,7 +479,7 @@ export default function Submit() {
             tags={tags}
             actions={<PreviewShareButton />}
             song={track ? (
-              <div className="flex min-w-0 items-center gap-4 rounded-xl border border-line bg-surface-raised p-4">
+              <div className="story-song-enter flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface-raised p-3 sm:gap-4 sm:p-4">
                 {track.image ? (
                   <Image src={track.image} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md object-cover" />
                 ) : (
@@ -580,7 +583,7 @@ export default function Submit() {
                   ref={commandErrorRef}
                   id="message-error"
                   role="alert"
-                  className="command-error-bubble motion-safe:animate-[story-card-enter_180ms_ease-out_both]"
+                  className="command-error-bubble motion-safe:animate-[story-reveal_180ms_ease-out_both]"
                 >
                   {messageError}
                 </p>
@@ -746,7 +749,7 @@ export default function Submit() {
         >
           <div className="mx-auto grid w-full max-w-6xl grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-x-1 px-1 py-1 sm:gap-x-2 sm:px-6 lg:px-8">
             <div className="col-start-2 row-start-1 flex items-center justify-center gap-x-1 whitespace-nowrap text-center sm:gap-x-2">
-              <p id="story-preview-note">This is a preview.</p>
+              <p id="story-preview-note"><span className="max-[360px]:hidden">This is a </span><span className="max-[360px]:capitalize">preview.</span></p>
               <button
                 type="button"
                 onClick={closePreview}

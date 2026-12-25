@@ -244,7 +244,7 @@ const ViewClient = () => {
   return (
     <main
       id="main"
-      className="relative isolate mx-auto w-full max-w-4xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
+      className="story-page relative isolate mx-auto w-full max-w-4xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
     >
       <StoryAmbience trackId={submission.track} seed={submission.id} />
 
