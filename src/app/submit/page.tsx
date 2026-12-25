@@ -743,8 +743,8 @@ export default function Submit() {
           aria-describedby="story-preview-note"
           className="story-card-enter relative z-10 w-full bg-accent-strong text-sm text-on-accent outline-none"
         >
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-2 px-4 py-1 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-center gap-x-2">
+          <div className="mx-auto grid w-full max-w-6xl grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-2 px-4 py-1 sm:px-6 lg:px-8">
+            <div className="col-start-2 row-start-1 flex flex-wrap items-center justify-center gap-x-2 text-center">
               <p id="story-preview-note">This is a preview.</p>
               <button
                 type="button"
@@ -758,7 +758,7 @@ export default function Submit() {
               type="button"
               onClick={closePreview}
               aria-label="Close preview"
-              className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+              className="col-start-3 row-start-1 grid size-11 place-items-center rounded-md hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
             >
               <X size={18} aria-hidden="true" />
             </button>
