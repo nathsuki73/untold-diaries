@@ -12,6 +12,7 @@ import {
 import AsyncSelect from "react-select/async";
 import debounce from "lodash.debounce";
 import { Pause, Play } from "lucide-react";
+import SpotifyTrackSkeleton from "./SpotifyTrackSkeleton";
 import {
   getPreviewPlaybackSnapshot,
   getServerPreviewPlaybackSnapshot,
@@ -132,7 +133,9 @@ function PreviewButton({
           : "border-line bg-surface text-ink hover:border-line-strong hover:bg-surface-raised"
       }`}
     >
-      {isPlaying ? (
+      {isLoading ? (
+        <span aria-hidden="true" className="skeleton spotify-skeleton-part size-3 rounded-full" />
+      ) : isPlaying ? (
         <Pause size={compact ? 12 : 14} aria-hidden="true" />
       ) : (
         <Play size={compact ? 12 : 14} aria-hidden="true" />
@@ -319,7 +322,13 @@ export default function SearchBar({ invalid, setSelected }: SearchBarProps) {
     </div>
   );
 
-  if (!mounted) return <div role="status" aria-label="Loading song search" className="skeleton mt-2 h-12" />;
+  if (!mounted) {
+    return (
+      <div className="mt-2 h-12 rounded-lg border border-line bg-surface-raised px-3">
+        <SpotifyTrackSkeleton variant="picker" label="Loading song search" />
+      </div>
+    );
+  }
 
   return (
     <div className="mt-2">
@@ -353,9 +362,9 @@ export default function SearchBar({ invalid, setSelected }: SearchBarProps) {
         formatGroupLabel={formatGroupLabel}
         className="w-full"
         placeholder="Search, paste a Spotify link, or choose trending…"
-        loadingMessage={({ inputValue }) =>
-          inputValue ? "Searching…" : "Loading top songs in the Philippines…"
-        }
+        loadingMessage={({ inputValue }) => (
+          <SpotifyTrackSkeleton label={inputValue ? "Searching Spotify" : "Loading top songs in the Philippines"} />
+        )}
         noOptionsMessage={({ inputValue }) =>
           !inputValue
             ? trendingFailed

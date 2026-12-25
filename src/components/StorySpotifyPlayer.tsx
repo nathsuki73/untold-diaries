@@ -5,6 +5,7 @@ import Image from "next/image";
 import { Music2, Pause, Play } from "lucide-react";
 import { loadSpotifyApi, type SpotifyController } from "@/lib/spotifyIframeApi";
 import type { TrackInfo } from "@/lib/spotify";
+import SpotifyTrackSkeleton from "./SpotifyTrackSkeleton";
 
 function CompactControls({ trackId, playing, onToggle }: {
   trackId: string;
@@ -165,9 +166,10 @@ export default function StorySpotifyPlayer({ trackId }: { trackId: string }) {
   return (
     <div ref={container} className="@container">
       <div className={`relative h-[80px] overflow-hidden rounded-xl bg-surface-raised ${compact ? "" : "@min-[420px]:h-[152px]"}`}>
-        {status !== "ready" && (
+        {status === "loading" && <SpotifyTrackSkeleton variant="player" expanded={!compact} />}
+        {status === "unavailable" && (
           <p role="status" className="absolute inset-0 grid place-items-center text-center text-sm text-muted">
-            {status === "unavailable" ? "Spotify couldn’t load." : "Loading Spotify…"}
+            Spotify couldn’t load.
           </p>
         )}
         <div

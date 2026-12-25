@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Music2 } from "lucide-react";
 import { countStoryCharacters } from "@/lib/storyMessage";
+import SpotifyTrackSkeleton from "./SpotifyTrackSkeleton";
 
 const MAX_UNCLAMPED_MESSAGE_LENGTH = 180;
 
@@ -123,7 +124,7 @@ export default function BrowseStoryCard({
         )}
 
         <div className="mt-auto shrink-0 border-t border-line pt-3">
-          {pending && hasTrack ? <div aria-label="Loading song" className="skeleton h-10" /> : (
+          {pending && hasTrack ? <SpotifyTrackSkeleton variant={compact ? "compact-result" : "result"} /> : (
           <div className="flex items-center gap-3">
             {!hasTrack ? (
               <img src={`/kit/${["irises", "open-window", "still-water", "high-tide"][story.id % 4]}.webp`} alt="" loading="lazy" className="size-10 rounded-md object-cover" />

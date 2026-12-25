@@ -318,6 +318,8 @@ body:has(.story-ambience[data-active="true"]) > :is(header, footer) {
 .invitation img:first-child { transform: rotate(-10deg); }
 .diary-card { width: min(78vw, 17.25rem); height: 15.25rem; flex: none; }
 .skeleton { background: var(--surface-raised); border-radius: .5rem; animation: shimmer 1.5s ease-in-out infinite alternate; }
+.spotify-skeleton-part { background: var(--line-strong); }
+.spotify-skeleton-part.rounded-full { border-radius: 9999px; }
 @keyframes shimmer { to { opacity: .45; } }
 
 @media (prefers-reduced-motion: no-preference) {
