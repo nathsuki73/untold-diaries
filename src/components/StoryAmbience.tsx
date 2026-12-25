@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 type RGB = [number, number, number];
 
-type AmbiencePalette = {
-  light: [RGB, RGB, RGB];
-  dark: [RGB, RGB, RGB];
-};
-
-const LAYER_KEYS = ["a", "b", "c"] as const;
+type CoverPalette = { primary: string; secondary: string };
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
@@ -46,151 +41,61 @@ function rgbToHsl([red, green, blue]: RGB): [number, number, number] {
   return [hue, saturation, lightness];
 }
 
-function hslToRgb(hue: number, saturation: number, lightness: number): RGB {
-  const h = ((hue % 360) + 360) % 360;
-  const s = clamp(saturation, 0, 1);
-  const l = clamp(lightness, 0, 1);
-  const chroma = (1 - Math.abs(2 * l - 1)) * s;
-  const secondary = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
-  const match = l - chroma / 2;
-
-  let channels: [number, number, number];
-  if (h < 60) channels = [chroma, secondary, 0];
-  else if (h < 120) channels = [secondary, chroma, 0];
-  else if (h < 180) channels = [0, chroma, secondary];
-  else if (h < 240) channels = [0, secondary, chroma];
-  else if (h < 300) channels = [secondary, 0, chroma];
-  else channels = [chroma, 0, secondary];
-
-  return channels.map(
-    (channel) => Math.round((channel + match) * 255)
-  ) as RGB;
-}
-
-function triplet([red, green, blue]: RGB) {
-  return `${Math.round(red)} ${Math.round(green)} ${Math.round(blue)}`;
-}
-
-function hueFromSeed(seed: string) {
-  let hash = 0;
-  for (let index = 0; index < seed.length; index += 1) {
-    hash = (hash * 31 + seed.charCodeAt(index)) >>> 0;
+function fallbackPalette(seed: string): CoverPalette {
+  let hue = 0;
+  for (const character of seed) {
+    hue = (hue * 31 + character.charCodeAt(0)) % 360;
   }
-  return hash % 360;
+  return { primary: `${hue} 42%`, secondary: `${hue + 24} 38%` };
 }
 
-function paletteFromHue(
-  hue: number,
-  saturation = 0.54,
-  lightness = 0.5
-): AmbiencePalette {
-  const sat = clamp(saturation, 0.32, 0.72);
-  const light = clamp(lightness, 0.36, 0.64);
+function sampleCover(image: HTMLImageElement): CoverPalette | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 32;
+  const context = canvas.getContext("2d");
+  if (!context) return null;
 
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
+  const buckets = Array.from({ length: 24 }, (_, index) => ({
+    hue: index * 15 + 7.5,
+    saturation: 0,
+    weight: 0,
+  }));
+
+  for (let i = 0; i < data.length; i += 4) {
+    const [hue, saturation, lightness] = rgbToHsl([data[i], data[i + 1], data[i + 2]]);
+    if (data[i + 3] < 128 || saturation < 0.12 || lightness < 0.08 || lightness > 0.92) continue;
+
+    const bucket = buckets[Math.floor(hue / 15) % buckets.length];
+    const weight = saturation * (1 - Math.abs(lightness - 0.5));
+    bucket.weight += weight;
+    bucket.saturation += saturation * weight;
+  }
+
+  const ranked = buckets.sort((a, b) => b.weight - a.weight);
+  const primary = ranked[0];
+  if (!primary.weight) return { primary: "218 10%", secondary: "235 12%" };
+
+  // Keep a second distinct color when it accounts for enough of the sleeve.
+  const secondary = ranked.find((bucket) => {
+    const distance = Math.abs(bucket.hue - primary.hue);
+    return Math.min(distance, 360 - distance) >= 45 && bucket.weight >= primary.weight * 0.18;
+  });
+  const tone = (bucket: typeof primary) =>
+    `${bucket.hue} ${clamp(bucket.saturation / bucket.weight * 110, 32, 80)}%`;
   return {
-    light: [
-      hslToRgb(hue, sat * 0.78, clamp(light + 0.08, 0.48, 0.72)),
-      hslToRgb(hue + 18, sat * 0.86, clamp(light + 0.02, 0.42, 0.66)),
-      hslToRgb(hue - 16, sat * 0.74, clamp(light - 0.04, 0.36, 0.6)),
-    ],
-    dark: [
-      hslToRgb(hue, sat * 0.68, clamp(light - 0.1, 0.28, 0.46)),
-      hslToRgb(hue + 18, sat * 0.76, clamp(light - 0.14, 0.24, 0.42)),
-      hslToRgb(hue - 16, sat * 0.64, clamp(light - 0.18, 0.22, 0.38)),
-    ],
+    primary: tone(primary),
+    secondary: secondary ? tone(secondary) : `${primary.hue + 18} 38%`,
   };
 }
 
-function paletteFromRgb(rgb: RGB): AmbiencePalette {
-  const [hue, saturation, lightness] = rgbToHsl(rgb);
-
-  // Near-grey artwork still gets a calm violet rather than muddy grey light.
-  if (saturation < 0.16) return paletteFromHue(258, 0.42, 0.5);
-  return paletteFromHue(hue, saturation, lightness);
-}
-
-function loadDominantColor(src: string): Promise<RGB | null> {
-  return new Promise((resolve) => {
-    const image = new Image();
-    let settled = false;
-
-    const finish = (value: RGB | null) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-
-    image.crossOrigin = "anonymous";
-    image.decoding = "async";
-    image.onload = () => {
-      try {
-        const canvas = document.createElement("canvas");
-        canvas.width = 32;
-        canvas.height = 32;
-        const context = canvas.getContext("2d", { willReadFrequently: true });
-        if (!context) {
-          finish(null);
-          return;
-        }
-
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        const pixels = context.getImageData(
-          0,
-          0,
-          canvas.width,
-          canvas.height
-        ).data;
-        const buckets = Array.from({ length: 24 }, () => ({
-          weight: 0,
-          red: 0,
-          green: 0,
-          blue: 0,
-        }));
-
-        for (let index = 0; index < pixels.length; index += 4) {
-          const alpha = pixels[index + 3] / 255;
-          if (alpha < 0.5) continue;
-
-          const rgb: RGB = [
-            pixels[index],
-            pixels[index + 1],
-            pixels[index + 2],
-          ];
-          const [hue, saturation, lightness] = rgbToHsl(rgb);
-          if (saturation < 0.14 || lightness < 0.1 || lightness > 0.94) {
-            continue;
-          }
-
-          const weight =
-            alpha * (0.25 + saturation) * (1 - Math.abs(lightness - 0.55) * 0.5);
-          const bucket =
-            buckets[Math.floor((hue / 360) * buckets.length) % buckets.length];
-          bucket.weight += weight;
-          bucket.red += rgb[0] * weight;
-          bucket.green += rgb[1] * weight;
-          bucket.blue += rgb[2] * weight;
-        }
-
-        const strongest = buckets.reduce((best, bucket) =>
-          bucket.weight > best.weight ? bucket : best
-        );
-        if (strongest.weight === 0) {
-          finish(null);
-          return;
-        }
-
-        finish([
-          strongest.red / strongest.weight,
-          strongest.green / strongest.weight,
-          strongest.blue / strongest.weight,
-        ]);
-      } catch {
-        finish(null);
-      }
-    };
-    image.onerror = () => finish(null);
-    image.src = src;
-  });
+async function loadCover(url: string) {
+  const image = new Image();
+  image.crossOrigin = "anonymous";
+  image.src = url;
+  await image.decode();
+  return sampleCover(image);
 }
 
 type StoryAmbienceProps = {
@@ -200,96 +105,65 @@ type StoryAmbienceProps = {
   active?: boolean;
 };
 
+type Cover = { url: string; palette: CoverPalette };
+
 export default function StoryAmbience({ trackId, artworkUrl, seed, active = true }: StoryAmbienceProps) {
-  const ambientRef = useRef<HTMLDivElement>(null);
+  const [result, setResult] = useState<{ key: string; cover: Cover | null } | null>(null);
+  const key = artworkUrl || trackId || String(seed);
 
   useEffect(() => {
-    const element = ambientRef.current;
-    if (!element) return;
+    if (!active || (!artworkUrl && !trackId) || result?.key === key) return;
+    const request = new AbortController();
 
-    const syncVisibility = () => {
-      element.dataset.paused = document.hidden ? "true" : "false";
-    };
-    syncVisibility();
-    document.addEventListener("visibilitychange", syncVisibility);
-    return () => document.removeEventListener("visibilitychange", syncVisibility);
-  }, []);
-
-  useEffect(() => {
-    const element = ambientRef.current;
-    if (!element) return;
-
-    let cancelled = false;
-    let frame = 0;
-    element.dataset.ready = "false";
-
-    const applyPalette = (palette: AmbiencePalette) => {
-      LAYER_KEYS.forEach((key, index) => {
-        element.style.setProperty(
-          `--ambient-light-${key}`,
-          triplet(palette.light[index])
-        );
-        element.style.setProperty(
-          `--ambient-dark-${key}`,
-          triplet(palette.dark[index])
-        );
-      });
-
-      frame = window.requestAnimationFrame(() => {
-        if (!cancelled) element.dataset.ready = "true";
-      });
-    };
-
-    const loadPalette = async () => {
-      let sampled: RGB | null = null;
-
-      if (artworkUrl) {
-        sampled = await loadDominantColor(artworkUrl);
-      } else if (trackId) {
-        try {
-          const response = await fetch(
-            `/api/spotify/get?id=${encodeURIComponent(trackId)}`,
-            { cache: "force-cache" }
-          );
-          if (response.ok) {
-            const track = await response.json();
-            if (typeof track.image === "string" && track.image) {
-              sampled = await loadDominantColor(track.image);
-            }
-          }
-        } catch {
-          // A failed artwork lookup falls through to the deterministic palette.
+    async function load(): Promise<Cover | null> {
+      let url = artworkUrl;
+      try {
+        if (!url && trackId) {
+          const response = await fetch(`/api/spotify/get?id=${encodeURIComponent(trackId)}`, {
+            cache: "force-cache",
+            signal: request.signal,
+          });
+          if (!response.ok) return null;
+          const track = await response.json();
+          url = track.image;
         }
+        if (!url || typeof url !== "string" || request.signal.aborted) return null;
+        const palette = await loadCover(url);
+        return palette ? { url, palette } : null;
+      } catch {
+        return null;
       }
+    }
 
-      if (cancelled) return;
-      applyPalette(
-        sampled
-          ? paletteFromRgb(sampled)
-          : paletteFromHue(hueFromSeed(String(seed)))
-      );
-    };
+    void load().then((cover) => {
+      if (!request.signal.aborted) setResult({ key, cover });
+    });
+    return () => request.abort();
+  }, [active, artworkUrl, trackId, key, result?.key]);
 
-    void loadPalette();
-
-    return () => {
-      cancelled = true;
-      if (frame) window.cancelAnimationFrame(frame);
-    };
-  }, [trackId, artworkUrl, seed]);
+  const current = result?.key === key ? result.cover : undefined;
+  const loading = current === undefined && (artworkUrl || trackId);
+  const palette = current?.palette ?? fallbackPalette(String(trackId || seed));
+  const style = {
+    "--cover-primary": palette.primary,
+    "--cover-secondary": palette.secondary,
+  } as CSSProperties;
 
   return (
     <div
-      ref={ambientRef}
       className="story-ambience"
       data-active={active}
-      data-ready="false"
-      data-paused="false"
+      data-artwork={current ? "ready" : loading ? "loading" : "fallback"}
+      style={style}
       aria-hidden="true"
     >
-      <span className="story-ambience__blob story-ambience__blob--a" />
-      <span className="story-ambience__blob story-ambience__blob--b" />
-      <span className="story-ambience__blob story-ambience__blob--c" />
+      {current && (
+        <div
+          key={current.url}
+          className="story-ambience__cover"
+          style={{ backgroundImage: `url(${JSON.stringify(current.url)})` }}
+        />
+      )}
     </div>
   );
 }
