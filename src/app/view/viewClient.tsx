@@ -38,21 +38,25 @@ type SpotifyWindow = Window & {
   onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
 };
 
-const SPOTIFY_PLAYER_HEIGHT = 154;
-
 function createAutoplayEmbed(element: HTMLElement, trackId: string) {
   let disposed = false;
+  let autoplayRequested = false;
   let controller: SpotifyEmbedController | null = null;
   const spotifyWindow = window as SpotifyWindow;
+  const mount = document.createElement("div");
+  mount.className = "h-full w-full";
+  const target = document.createElement("div");
+  mount.append(target);
+  element.append(mount);
 
   const create = (api: SpotifyIframeApi) => {
     if (disposed) return;
 
     api.createController(
-      element,
+      target,
       {
         width: "100%",
-        height: SPOTIFY_PLAYER_HEIGHT,
+        height: element.clientHeight,
         uri: `spotify:track:${trackId}`,
       },
       (created) => {
@@ -72,24 +76,18 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
           );
           iframe.style.borderRadius = "12px";
           iframe.style.width = "100%";
+          iframe.style.height = "100%";
+          iframe.style.display = "block";
         }
 
-        // The embed is ready to stream here, so start it without another click.
         created.addListener("ready", () => {
-          if (!disposed) created.play();
+          if (disposed || autoplayRequested) return;
+          autoplayRequested = true;
+          created.play();
         });
-        created.play();
       }
     );
   };
-
-  if (spotifyWindow.SpotifyIframeApi) {
-    create(spotifyWindow.SpotifyIframeApi);
-    return () => {
-      disposed = true;
-      controller?.destroy();
-    };
-  }
 
   const previous = spotifyWindow.onSpotifyIframeApiReady;
   const handler = (api: SpotifyIframeApi) => {
@@ -97,18 +95,18 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
     spotifyWindow.SpotifyIframeApi = api;
     create(api);
   };
-  spotifyWindow.onSpotifyIframeApiReady = handler;
-
-  const scriptId = "spotify-view-iframeapi-script";
-  if (
-    !document.getElementById("spotify-iframeapi-script") &&
-    !document.getElementById(scriptId)
-  ) {
-    const script = document.createElement("script");
-    script.id = scriptId;
-    script.src = "https://open.spotify.com/embed/iframe-api/v1";
-    script.async = true;
-    document.head.appendChild(script);
+  if (spotifyWindow.SpotifyIframeApi) {
+    create(spotifyWindow.SpotifyIframeApi);
+  } else {
+    spotifyWindow.onSpotifyIframeApiReady = handler;
+    const scriptId = "spotify-view-iframeapi-script";
+    if (!document.getElementById("spotify-iframeapi-script") && !document.getElementById(scriptId)) {
+      const script = document.createElement("script");
+      script.id = scriptId;
+      script.src = "https://open.spotify.com/embed/iframe-api/v1";
+      script.async = true;
+      document.head.appendChild(script);
+    }
   }
 
   return () => {
@@ -117,7 +115,25 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
       spotifyWindow.onSpotifyIframeApiReady = previous;
     }
     controller?.destroy();
+    mount.remove();
   };
+}
+
+function StorySpotifyPlayer({ trackId }: { trackId: string }) {
+  const playerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const element = playerRef.current;
+    if (element) return createAutoplayEmbed(element, trackId);
+  }, [trackId]);
+
+  return (
+    <div
+      ref={playerRef}
+      aria-label="Spotify player"
+      className="h-20 w-full overflow-hidden rounded-xl sm:h-[154px]"
+    />
+  );
 }
 
 function StatusPage({
@@ -162,7 +178,6 @@ const ViewClient = () => {
   const [submission, setSubmission] = useState<Submission | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const playerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -192,12 +207,6 @@ const ViewClient = () => {
       cancelled = true;
     };
   }, [id]);
-
-  useEffect(() => {
-    const element = playerRef.current;
-    if (!submission?.track || !element) return;
-    return createAutoplayEmbed(element, submission.track);
-  }, [submission?.track]);
 
   if (!id) {
     return (
@@ -252,14 +261,7 @@ const ViewClient = () => {
               track={submission.track}
             />
           )}
-          song={submission.track ? (
-            <div
-              ref={playerRef}
-              aria-label="Spotify player"
-              className="w-full overflow-hidden rounded-xl"
-              style={{ height: SPOTIFY_PLAYER_HEIGHT }}
-            />
-          ) : undefined}
+          song={submission.track ? <StorySpotifyPlayer trackId={submission.track} /> : undefined}
         />
       </div>
     </main>
