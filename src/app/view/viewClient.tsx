@@ -38,6 +38,8 @@ type SpotifyWindow = Window & {
   onSpotifyIframeApiReady?: (api: SpotifyIframeApi) => void;
 };
 
+const SPOTIFY_PLAYER_HEIGHT = 154;
+
 function createAutoplayEmbed(element: HTMLElement, trackId: string) {
   let disposed = false;
   let controller: SpotifyEmbedController | null = null;
@@ -50,7 +52,7 @@ function createAutoplayEmbed(element: HTMLElement, trackId: string) {
       element,
       {
         width: "100%",
-        height: 352,
+        height: SPOTIFY_PLAYER_HEIGHT,
         uri: `spotify:track:${trackId}`,
       },
       (created) => {
@@ -254,7 +256,8 @@ const ViewClient = () => {
             <div
               ref={playerRef}
               aria-label="Spotify player"
-              className="min-h-[352px] w-full overflow-hidden rounded-xl"
+              className="w-full overflow-hidden rounded-xl"
+              style={{ height: SPOTIFY_PLAYER_HEIGHT }}
             />
           ) : undefined}
         />

@@ -23,7 +23,7 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
       : "text-lg leading-8 sm:leading-8";
 
   return (
-    <article className="story-card-enter mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10">
+    <article className={`story-card-enter mt-6 rounded-2xl border border-line bg-surface p-6 sm:p-10 ${song ? "max-[359px]:-mx-3" : ""}`}>
       {hasHeader && (
         <header className="flex items-start justify-between gap-3 [&>div:first-child]:min-w-0">
           {hasRecipient && (
@@ -41,24 +41,23 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
         </header>
       )}
 
-      <div className={`grid grid-cols-1 gap-8 ${hasHeader ? "mt-8" : ""} ${song ? "lg:grid-cols-[minmax(0,1fr)_minmax(280px,340px)] lg:items-start" : ""}`}>
-        <div>
-          <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSize}`}>{message}</p>
+      <div className={hasHeader ? "mt-8" : undefined}>
+        <p className={`whitespace-pre-wrap break-words font-serif text-ink ${messageSize}`}>{message}</p>
 
-          {tags?.length ? (
-            <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
-              {tags.map((tag) => preview ? (
-                <span key={tag} className="min-w-0 max-w-full">#{tag}</span>
-              ) : (
-                <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="min-w-0 max-w-full hover:text-accent hover:underline">
-                  #{tag}
-                </Link>
-              ))}
-            </p>
-          ) : null}
-        </div>
-        {song}
+        {tags?.length ? (
+          <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted [overflow-wrap:anywhere]">
+            {tags.map((tag) => preview ? (
+              <span key={tag} className="min-w-0 max-w-full">#{tag}</span>
+            ) : (
+              <Link key={tag} href={{ pathname: "/submit", query: { tag } }} className="min-w-0 max-w-full hover:text-accent hover:underline">
+                #{tag}
+              </Link>
+            ))}
+          </p>
+        ) : null}
       </div>
+
+      {song && <div className="mt-6 max-[399px]:-mx-5">{song}</div>}
 
       {signature && (
         <p className="mt-6 text-right text-sm text-muted [overflow-wrap:anywhere]">From {signature}</p>
