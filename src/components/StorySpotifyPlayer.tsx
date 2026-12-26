@@ -58,7 +58,7 @@ function CompactControls({ trackId, playing, onToggle }: {
   );
 }
 
-export default function StorySpotifyPlayer({ trackId }: { trackId: string }) {
+export default function StorySpotifyPlayer({ trackId, autoPlay = true }: { trackId: string; autoPlay?: boolean }) {
   const mount = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<SpotifyController | null>(null);
@@ -155,13 +155,13 @@ export default function StorySpotifyPlayer({ trackId }: { trackId: string }) {
           setStatus("ready");
           // Only request autoplay once. Never race the initial iframe load or
           // restart a track that the listener has already paused.
-          if (!started) controller.play();
+          if (autoPlay && !started) controller.play();
         });
       });
     }).catch(unavailable);
 
     return cleanup;
-  }, [trackId, measured]);
+  }, [trackId, measured, autoPlay]);
 
   return (
     <div ref={container} className="@container">

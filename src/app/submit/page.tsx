@@ -5,7 +5,7 @@ import Image from "next/image";
 import FadeImage from "@/components/FadeImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Eye, Music2, Send, Share2, X } from "lucide-react";
+import { Eye, Send, Share2, X } from "lucide-react";
 import Turnstile from "react-turnstile";
 import SearchBar from "@/components/SearchBar";
 import StoryAmbience from "@/components/StoryAmbience";
@@ -13,6 +13,7 @@ import StoryEnvelope from "@/components/StoryEnvelope";
 import StoryLetter from "@/components/StoryLetter";
 import { StoryViewIntro } from "@/components/StoryViewHeader";
 import { pausePreview } from "@/lib/spotifyPreviewPlayer";
+import StorySpotifyPlayer from "@/components/StorySpotifyPlayer";
 import { useTheme } from "@/lib/theme";
 import { normalizeTag } from "@/lib/tagUtils";
 import { MAX_STORY_LENGTH, parseStoryMessage, scanStoryTokens, type MessageCommand } from "@/lib/storyMessage";
@@ -392,6 +393,7 @@ export default function Submit() {
   };
 
   const closePreview = () => {
+    pausePreview();
     setPreviewing(false);
     requestAnimationFrame(() => previewButtonRef.current?.focus());
   };
@@ -478,23 +480,7 @@ export default function Submit() {
             message={draft.story.message}
             tags={tags}
             actions={<PreviewShareButton />}
-            song={track ? (
-              <div className="story-song-enter flex min-w-0 items-center gap-3 rounded-xl border border-line bg-surface-raised p-3 sm:gap-4 sm:p-4">
-                {track.image ? (
-                  <Image src={track.image} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md object-cover" />
-                ) : (
-                  <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-md border border-line text-muted">
-                    <Music2 size={22} />
-                  </span>
-                )}
-                <div className="min-w-0 [overflow-wrap:anywhere]">
-                  <p className="font-medium text-ink">{track.name}</p>
-                  {track.artists.length > 0 && (
-                    <p className="mt-1 text-sm text-muted">{track.artists.map(({ name }) => name).join(", ")}</p>
-                  )}
-                </div>
-              </div>
-            ) : undefined}
+            song={track ? <StorySpotifyPlayer trackId={track.id} autoPlay={false} /> : undefined}
           />
         </div>
       )}
