@@ -323,14 +323,14 @@ export default function Submit() {
       }
       return null;
     }
-    return { story: draft.story, trackId: selectedTrack.track.id };
+    return { story: draft.story, track: selectedTrack.track };
   };
 
   const shareStory = async (captchaToken: string) => {
     if (!showVerification || submittingRef.current) return;
     const submission = validateDraft();
     if (!submission) return;
-    const { story, trackId } = submission;
+    const { story, track } = submission;
 
     submittingRef.current = true;
     setShowVerification(false);
@@ -346,10 +346,10 @@ export default function Submit() {
           from: story.from,
           tags,
           captcha: captchaToken,
-          track: trackId,
-          trackName: submission.track.name,
-          trackArtists: submission.track.artists.map((artist) => artist.name),
-          trackImage: submission.track.image,
+          track: track.id,
+          trackName: track.name,
+          trackArtists: track.artists.map((artist) => artist.name),
+          trackImage: track.image,
         }),
       });
       const data = await res.json().catch(() => ({}));
