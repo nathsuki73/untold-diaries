@@ -75,6 +75,16 @@ function drawExcerpt(
 
 const qrWidth = 270;
 
+async function loadShareLogo(tone: string) {
+  const response = await fetch("/kit/mark-31-dark.svg", { cache: "force-cache" });
+  if (!response.ok) throw new Error("Logo unavailable");
+  const svg = new DOMParser().parseFromString(await response.text(), "image/svg+xml").documentElement;
+  // The export always has a dark wash, so use a light version of the cover hue.
+  svg.setAttribute("color", `hsl(${tone} 76%)`);
+  const source = new XMLSerializer().serializeToString(svg);
+  return loadArtwork("data:image/svg+xml;charset=utf-8," + encodeURIComponent(source));
+}
+
 function drawQr(
   ctx: CanvasRenderingContext2D, url: string, x: number, y: number,
   tone: string, logo: HTMLImageElement | null,
@@ -224,17 +234,18 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas unavailable");
 
-  const [cover, letter, grain, logo] = await Promise.all([
+  const [cover, grain] = await Promise.all([
     input.metadata?.trackImage ? loadArtwork(input.metadata.trackImage).catch(() => null) : null,
-    loadArtwork("/kit/hero-letter.webp").catch(() => null),
     loadArtwork("/kit/paper-grain.svg").catch(() => null),
-    loadArtwork("/kit/mark-31-dark.svg").catch(() => null),
   ]);
-  const artwork = cover || letter;
   let palette = fallbackPalette(input.destinationUrl);
   if (cover) {
     try { palette = sampleCover(cover) ?? palette; } catch { /* Retain the fallback palette. */ }
   }
+  const [artwork, logo] = await Promise.all([
+    cover ?? loadArtwork("/kit/hero-letter.webp").catch(() => null),
+    loadShareLogo(palette.primary).catch(() => null),
+  ]);
 
   ctx.fillStyle = `hsl(${palette.primary} 19%)`;
   ctx.fillRect(0, 0, width, height);
@@ -280,8 +291,8 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const ink = "#faf7f2";
   const softInk = "#e7e1ea";
 
-  const headerY = vertical ? 96 : 85;
-  ctx.font = "600 24px " + sans;
+  const headerY = vertical ? 176 : 85;
+  ctx.font = "600 28px " + sans;
   const { date, time } = dateParts(input.createdAt);
   if (date) {
     ctx.fillStyle = softInk;
@@ -290,7 +301,7 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const brand = "Untold Diaries";
   const brandX = right - ctx.measureText(brand).width;
   ctx.fillStyle = ink;
-  if (logo) ctx.drawImage(logo, brandX - 42, headerY - 25, 31, 31);
+  if (logo) ctx.drawImage(logo, brandX - 50, headerY - 29, 38, 38);
   ctx.fillText(brand, brandX, headerY);
 
   ctx.fillStyle = softInk;
@@ -312,6 +323,11 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   }
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");
+    canvas.toBlob((blob) => {
+      // Release the full-resolution bitmap when switching formats on mobile.
+      canvas.width = canvas.height = 0;
+      if (blob) resolve(blob);
+      else reject(new Error("PNG export failed"));
+    }, "image/png");
   });
 }
