@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import BrowseStoryCard from "@/components/BrowseStoryCard";
-import { withTrackInfo, type Submission, type SubmissionWithTrack } from "@/lib/tracks";
+import { fetchTrackInfo, needsTrackInfo, savedTrackInfo, type Submission, type SubmissionWithTrack } from "@/lib/tracks";
 
 type Song = Pick<SubmissionWithTrack, "trackArtists" | "trackName" | "trackImage">;
 
@@ -14,12 +14,12 @@ export default function Carousel({ initialItems }: { initialItems: Submission[] 
 
   useEffect(() => {
     let cancelled = false;
-    const tracks = [...new Set(initialItems.map(item => item.track).filter((id): id is string => !!id))];
+    const tracks = [...new Set(initialItems.flatMap((item) => item.track && needsTrackInfo(item) ? [item.track] : []))];
     async function loadSongs() {
       while (!cancelled && tracks.length) {
         const track = tracks.shift()!;
-        const [{ trackName, trackArtists, trackImage }] = await withTrackInfo([{ id: 0, track }]);
-        if (!cancelled) setSongs(previous => ({ ...previous, [track]: { trackName, trackArtists, trackImage } }));
+        const song = await fetchTrackInfo(track);
+        if (!cancelled) setSongs(previous => ({ ...previous, [track]: song }));
       }
     }
     const timer = setTimeout(() => {
@@ -50,7 +50,7 @@ export default function Carousel({ initialItems }: { initialItems: Submission[] 
                 const duplicate = i >= row.length;
                 return (
                   <div key={i} className="diary-card mr-4" data-copy={duplicate}>
-                    <BrowseStoryCard story={{ ...item, ...song }} compact duplicate={duplicate} pending={!!item.track && !song} />
+                    <BrowseStoryCard story={{ ...item, ...savedTrackInfo(item, song) }} compact duplicate={duplicate} />
                   </div>
                 );
               })}
