@@ -67,11 +67,11 @@ export default function BrowseStoryCard({
     : hasTrack
     ? "Song unavailable"
     : "A note, on its own";
-  const songArtist = hasTrackInfo
-    ? artists || "Artist unavailable"
+  const songArtist = artists || (hasTrackInfo
+    ? "Artist unavailable"
     : hasTrack
     ? "Spotify details aren’t available"
-    : "Just a letter";
+    : "Just a letter");
 
   return (
     <article className={`group relative flex h-full flex-col rounded-xl border border-line bg-surface ${compact ? "min-h-[15rem] p-4" : "min-h-[16rem] min-w-0 p-5 sm:p-6"} transition-[border-color,background-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-raised focus-within:border-accent active:scale-[0.995]`}>

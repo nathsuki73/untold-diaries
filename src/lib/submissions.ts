@@ -73,18 +73,24 @@ export async function getSubmission(id: number): Promise<SubmissionDetails | nul
   return result.data[0] ? toSummary(result.data[0]) : null;
 }
 
-// Fill metadata for legacy stories the first time Spotify details are requested.
-// Restrict the write to rows that still lack one or more of the stored fields.
+// Filter each write by the field it fills so partial lookups and concurrent
+// requests can't replace metadata that is already stored.
 export async function backfillTrackMetadata(data: { id: string; name: string; artists: string[]; image: string | null }) {
-  const filters = new URLSearchParams({
-    track: `eq.${data.id}`,
-    or: `(track_name.is.null,track_image.is.null,track_artists.eq.\u007b\u007d)`,
-  });
-  await supabaseRequest(`submissions?${filters.toString()}`, {
-    method: "PATCH",
-    prefer: "return=minimal",
-    body: { track_name: data.name, track_artists: data.artists, track_image: data.image },
-  });
+  const fill = (filters: Record<string, string>, body: object) =>
+    supabaseRequest(`submissions?${query({ track: `eq.${data.id}`, ...filters })}`, {
+      method: "PATCH",
+      prefer: "return=minimal",
+      body,
+    });
+
+  const name = data.name.trim();
+  const artists = data.artists.map((artist) => artist.trim()).filter(Boolean);
+  const image = data.image?.trim();
+  await Promise.all([
+    name && fill({ or: '(track_name.is.null,track_name.eq."")' }, { track_name: name }),
+    artists.length && fill({ track_artists: "eq.{}" }, { track_artists: artists }),
+    image && fill({ or: '(track_image.is.null,track_image.eq."")' }, { track_image: image }),
+  ]);
 }
 
 export async function createSubmission(data: NewSubmission): Promise<number> {
