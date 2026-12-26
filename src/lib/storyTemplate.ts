@@ -123,13 +123,14 @@ function drawQr(
   ctx.restore();
 }
 
-function dateLabel(value?: string | null) {
-  if (!value) return "";
+function dateParts(value?: string | null) {
+  if (!value) return { date: "", time: "" };
   const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "";
-  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
-  return day.toUpperCase() + " AT " + time.replace(/\s/g, "").toUpperCase();
+  if (Number.isNaN(date.valueOf())) return { date: "", time: "" };
+  return {
+    date: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date).toUpperCase(),
+    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date).replace(/\s/g, "").toUpperCase(),
+  };
 }
 
 function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
@@ -193,6 +194,13 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const ink = "#faf7f2";
   const softInk = "#e7e1ea";
 
+  ctx.font = "600 24px " + sans;
+  ctx.fillStyle = ink;
+  ctx.textAlign = "right";
+  const { date, time } = dateParts(input.createdAt);
+  if (time) ctx.fillText(time, right, vertical ? 96 : 85);
+  ctx.textAlign = "left";
+
   ctx.fillStyle = softInk;
   ctx.font = `600 ${vertical ? 45 : 40}px ${sans}`;
   if (input.recipient.trim()) ctx.fillText(input.recipient.trim(), x, titleY, contentWidth);
@@ -213,7 +221,6 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
     ctx.font = "26px " + sans;
     ctx.fillText("♪  " + input.metadata.trackName + (artists ? " · " + artists : ""), x, footerTop + 106, textWidth);
   }
-  const date = dateLabel(input.createdAt);
   if (date) {
     ctx.fillStyle = softInk;
     ctx.font = "600 24px " + sans;
@@ -222,11 +229,12 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
 
   ctx.fillStyle = ink;
   ctx.font = "600 24px " + sans;
-  const brand = "Untol Stories";
+  const brand = "Untold Diaries";
   const brandWidth = ctx.measureText(brand).width;
-  if (logo) ctx.drawImage(logo, right - brandWidth - 40, bottom - 20, 27, 27);
+  if (logo) ctx.drawImage(logo, right - brandWidth - 42, bottom - 20, 31, 31);
   ctx.textAlign = "right";
   ctx.fillText(brand, right, bottom + 6);
+  ctx.textAlign = "left";
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");
