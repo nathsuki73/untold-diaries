@@ -477,6 +477,7 @@ export default function Submit() {
       {previewing && draft.ok && (
         <div className="relative z-10">
           <StoryLetter
+            artworkUrl={track?.image}
             preview
             recipient={draft.story.to}
             sender={draft.story.from}

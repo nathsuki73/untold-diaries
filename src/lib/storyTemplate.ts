@@ -1,4 +1,5 @@
 import QRCode from "qrcode";
+import { fallbackPalette, loadArtwork, sampleCover } from "@/lib/coverPalette";
 import type { TrackMetadata } from "@/lib/tracks";
 
 export const STORY_IMAGE_FORMATS = {
@@ -13,16 +14,13 @@ type StoryTemplateInput = {
   recipient: string;
   message: string;
   sender?: string | null;
+  createdAt?: string | null;
   metadata?: TrackMetadata;
   destinationUrl: string;
 };
 
 const serif = 'Georgia, "Times New Roman", serif';
 const sans = 'system-ui, "Segoe UI", sans-serif';
-const ink = "#1b1c1a";
-const muted = "#5d5f5a";
-const accent = "#6248bd";
-const line = "#e3e3de";
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return text.split(/\r?\n/).flatMap((paragraph) => {
@@ -92,6 +90,22 @@ function drawQr(ctx: CanvasRenderingContext2D, url: string, x: number, y: number
   }
 }
 
+function dateLabel(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.valueOf())) return "";
+  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
+  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+  return day.toUpperCase() + " AT " + time.replace(/\s/g, "").toUpperCase();
+}
+
+function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
+  const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+  const w = image.naturalWidth * scale;
+  const h = image.naturalHeight * scale;
+  ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+}
+
 export async function generateStoryTemplate(input: StoryTemplateInput): Promise<Blob> {
   const { width, height } = STORY_IMAGE_FORMATS[input.format];
   const vertical = input.format === "vertical";
@@ -101,50 +115,84 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas unavailable");
 
-  const paper = vertical
-    ? { x: 94, y: 222, width: 828, height: 1350 }
-    : { x: 48, y: 48, width: 984, height: 984 };
-  const x = paper.x + 58;
-  const innerWidth = paper.width - 116;
-  const footer = paper.y + paper.height - 252;
-  const signature = footer - 94;
-  const messageY = paper.y + 238;
-
-  ctx.fillStyle = vertical ? "#e9e3f7" : "#f1edfb";
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(paper.x, paper.y, paper.width, paper.height);
-  ctx.fillStyle = accent;
-  ctx.fillRect(paper.x, paper.y, paper.width, 8);
-  ctx.font = "600 29px " + sans;
-  ctx.fillText("Untold Diaries", x, paper.y + 71);
-  ctx.fillStyle = ink;
-  ctx.font = "italic 64px " + serif;
-  ctx.fillText("To " + (input.recipient.trim() || "someone"), x, paper.y + 161, innerWidth);
-  ctx.fillStyle = line;
-  ctx.fillRect(x, paper.y + 185, innerWidth, 2);
-
-  ctx.fillStyle = ink;
-  drawExcerpt(ctx, input.message, x, messageY, innerWidth, signature - messageY - 18);
-  ctx.fillStyle = muted;
-  ctx.font = "italic 34px " + serif;
-  ctx.fillText("From " + (input.sender?.trim() || "anonymous"), x, signature, innerWidth);
-
-  if (input.metadata?.trackName) {
-    const artists = input.metadata.trackArtists?.join(", ");
-    ctx.font = "26px " + sans;
-    ctx.fillText("♪  " + input.metadata.trackName + (artists ? " · " + artists : ""), x, signature + 44, innerWidth);
+  const [cover, letter, grain, logo] = await Promise.all([
+    input.metadata?.trackImage ? loadArtwork(input.metadata.trackImage).catch(() => null) : null,
+    loadArtwork("/kit/hero-letter.webp").catch(() => null),
+    loadArtwork("/kit/paper-grain.svg").catch(() => null),
+    loadArtwork("/kit/mark-31-dark.svg").catch(() => null),
+  ]);
+  const artwork = cover || letter;
+  let palette = fallbackPalette(input.destinationUrl);
+  if (cover) {
+    try { palette = sampleCover(cover) ?? palette; } catch { /* Retain the fallback palette. */ }
   }
 
-  ctx.fillStyle = line;
-  ctx.fillRect(x, footer - 8, innerWidth, 2);
-  drawQr(ctx, input.destinationUrl, x - 10, footer + 12);
-  ctx.fillStyle = accent;
-  ctx.font = "600 27px " + sans;
-  ctx.fillText("Scan to read the story", x + 210, footer + 103, innerWidth - 210);
-  ctx.fillStyle = muted;
-  ctx.font = "24px " + sans;
-  ctx.fillText(new URL(input.destinationUrl).hostname, x + 210, footer + 143, innerWidth - 210);
+  ctx.fillStyle = `hsl(${palette.primary} 19%)`;
+  ctx.fillRect(0, 0, width, height);
+  if (artwork) drawCover(ctx, artwork, width, height);
+
+  // The cover stays visible across the canvas, with deeper color under the text.
+  const wash = ctx.createLinearGradient(0, 0, width * 0.72, height);
+  wash.addColorStop(0, `hsl(${palette.secondary} 16% / .77)`);
+  wash.addColorStop(0.38, `hsl(${palette.primary} 18% / .88)`);
+  wash.addColorStop(1, `hsl(${palette.secondary} 12% / .95)`);
+  ctx.fillStyle = wash;
+  ctx.fillRect(0, 0, width, height);
+  if (grain) {
+    const texture = ctx.createPattern(grain, "repeat");
+    if (texture) {
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.globalCompositeOperation = "soft-light";
+      ctx.fillStyle = texture;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    }
+  }
+
+  const x = vertical ? 118 : 82;
+  const right = width - (vertical ? 166 : 82);
+  const contentWidth = right - x;
+  const titleY = vertical ? 413 : 166;
+  const messageY = titleY + (input.recipient.trim() ? 116 : 0);
+  const bottom = vertical ? 1660 : 978;
+  const footerTop = bottom - 240;
+  const ink = "#faf7f2";
+  const softInk = "#e7e1ea";
+
+  ctx.fillStyle = ink;
+  ctx.font = `700 ${vertical ? 81 : 70}px ${serif}`;
+  if (input.recipient.trim()) ctx.fillText(input.recipient.trim(), x, titleY, contentWidth);
+  drawExcerpt(ctx, input.message, x, messageY, contentWidth, footerTop - messageY - 54);
+
+  ctx.fillStyle = "rgba(255,255,255,.42)";
+  ctx.fillRect(x, footerTop - 42, contentWidth, 2);
+  drawQr(ctx, input.destinationUrl, right - 204, footerTop + 4);
+
+  const textWidth = contentWidth - 230;
+  ctx.fillStyle = ink;
+  ctx.font = "600 32px " + sans;
+  ctx.fillText("— From " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
+  if (input.metadata?.trackName) {
+    const artists = input.metadata.trackArtists?.join(", ");
+    ctx.fillStyle = softInk;
+    ctx.font = "26px " + sans;
+    ctx.fillText("♪  " + input.metadata.trackName + (artists ? " · " + artists : ""), x, footerTop + 106, textWidth);
+  }
+  const date = dateLabel(input.createdAt);
+  if (date) {
+    ctx.fillStyle = softInk;
+    ctx.font = "600 24px " + sans;
+    ctx.fillText(date, x, bottom + 6, textWidth);
+  }
+
+  ctx.fillStyle = ink;
+  ctx.font = "600 24px " + sans;
+  const brand = "Untol Stories";
+  const brandWidth = ctx.measureText(brand).width;
+  if (logo) ctx.drawImage(logo, right - brandWidth - 40, bottom - 20, 27, 27);
+  ctx.textAlign = "right";
+  ctx.fillText(brand, right, bottom + 6);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");

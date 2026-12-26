@@ -14,10 +14,10 @@ export interface SubmissionSummary {
   tag_key: string | null;
   tags: string[];
 }
-export type SubmissionDetails = SubmissionSummary;
+export type SubmissionDetails = SubmissionSummary & { created_at: string | null };
 export interface NewSubmission { name: string; message: string; from: string | null; track: string | null; trackName: string | null; trackArtists: string[]; trackImage: string | null; tags: Array<{ tag: string; key: string }> }
 export interface PaginatedSubmissions { items: SubmissionSummary[]; total: number; page: number; page_size: number; total_pages: number }
-type RawSubmission = Omit<SubmissionSummary, "tags"> & { submission_tags?: Array<{ tag: string; tag_key: string }> };
+type RawSubmission = Omit<SubmissionSummary, "tags"> & { created_at?: string | null; submission_tags?: Array<{ tag: string; tag_key: string }> };
 
 function toSummary(row: RawSubmission): SubmissionSummary {
   const tag = normalizeTag(row.tag);
@@ -69,8 +69,9 @@ export async function searchSubmissions(search: string, page: number, pageSize: 
 }
 
 export async function getSubmission(id: number): Promise<SubmissionDetails | null> {
-  const result = await supabaseRequest<RawSubmission[]>(`submissions?${query({ select: columns, id: `eq.${id}`, limit: 1 })}`);
-  return result.data[0] ? toSummary(result.data[0]) : null;
+  const result = await supabaseRequest<RawSubmission[]>(`submissions?${query({ select: "*,submission_tags(tag,tag_key)", id: `eq.${id}`, limit: 1 })}`);
+  const row = result.data[0];
+  return row ? { ...toSummary(row), created_at: row.created_at ?? null } : null;
 }
 
 // Filter each write by the field it fills so partial lookups and concurrent

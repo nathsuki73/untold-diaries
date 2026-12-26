@@ -10,6 +10,7 @@ type StoryShareButtonProps = {
   recipient: string;
   message: string;
   sender?: string | null;
+  createdAt?: string | null;
   metadata?: TrackMetadata;
 };
 
@@ -18,6 +19,7 @@ export default function StoryShareButton({
   recipient,
   message,
   sender,
+  createdAt,
   metadata,
 }: StoryShareButtonProps) {
   const [open, setOpen] = useState(false);
@@ -43,6 +45,7 @@ export default function StoryShareButton({
         recipient={recipient}
         message={message}
         sender={sender}
+        createdAt={createdAt}
         metadata={metadata}
       />
     </>

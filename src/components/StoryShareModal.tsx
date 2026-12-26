@@ -13,6 +13,7 @@ type StoryShareModalProps = {
   recipient: string;
   message: string;
   sender?: string | null;
+  createdAt?: string | null;
   metadata?: TrackMetadata;
 };
 
@@ -48,7 +49,7 @@ export default function StoryShareModal({ open, onClose, ...story }: StoryShareM
   );
 }
 
-function ShareImageOptions({ storyId, recipient, message, sender, metadata }: Omit<StoryShareModalProps, "open" | "onClose">) {
+function ShareImageOptions({ storyId, recipient, message, sender, createdAt, metadata }: Omit<StoryShareModalProps, "open" | "onClose">) {
   const [format, setFormat] = useState<StoryImageFormat>("vertical");
   const [preview, setPreview] = useState<{ format: StoryImageFormat; url: string } | null>(null);
   const [failedFormat, setFailedFormat] = useState<StoryImageFormat | null>(null);
@@ -60,7 +61,7 @@ function ShareImageOptions({ storyId, recipient, message, sender, metadata }: Om
   useEffect(() => {
     let active = true;
     let url: string | undefined;
-    void generateStoryTemplate({ format, recipient, message, sender, metadata, destinationUrl })
+    void generateStoryTemplate({ format, recipient, message, sender, createdAt, metadata, destinationUrl })
       .then((blob) => {
         if (!active) return;
         url = URL.createObjectURL(blob);
@@ -72,7 +73,7 @@ function ShareImageOptions({ storyId, recipient, message, sender, metadata }: Om
       active = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [format, recipient, message, sender, metadata, destinationUrl]);
+  }, [format, recipient, message, sender, createdAt, metadata, destinationUrl]);
 
   async function copyLink() {
     try {

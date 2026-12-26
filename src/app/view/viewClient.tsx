@@ -134,6 +134,7 @@ const ViewClient = () => {
 
         <StoryLetter
           recipient={submission.name}
+          artworkUrl={submission.trackImage}
           message={submission.message}
           sender={submission.from}
           tags={submission.tags}
@@ -143,6 +144,7 @@ const ViewClient = () => {
               recipient={submission.name}
               message={submission.message}
               sender={submission.from}
+              createdAt={submission.created_at}
               metadata={submission}
             />
           )}
