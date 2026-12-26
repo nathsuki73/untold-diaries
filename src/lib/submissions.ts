@@ -22,6 +22,9 @@ type RawSubmission = Omit<SubmissionSummary, "tags"> & { submission_tags?: Array
 function toSummary(row: RawSubmission): SubmissionSummary {
   const tag = normalizeTag(row.tag);
   return { id: Number(row.id), name: row.name ?? "", message: row.message ?? "", from: row.from || null, track: row.track || null,
+    track_name: row.track_name ?? null,
+    track_artists: row.track_artists ?? [],
+    track_image: row.track_image ?? null,
     tag, tag_key: row.tag_key?.toLowerCase() ?? null,
     tags: row.submission_tags?.map((item) => item.tag) ?? (tag ? [tag] : []) };
 }
