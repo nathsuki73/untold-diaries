@@ -9,15 +9,10 @@ import { useSearchParams } from "next/navigation";
 import StoryAmbience from "@/components/StoryAmbience";
 import StoryLetter from "@/components/StoryLetter";
 import StoryShareButton from "@/components/StoryShareButton";
+import type { SubmissionDetails } from "@/lib/submissions";
+import { fetchTrackInfo, needsTrackInfo, savedTrackInfo, type TrackMetadata } from "@/lib/tracks";
 
-type Submission = {
-  id: number;
-  name: string;
-  message: string;
-  from: string;
-  track: string;
-  tags?: string[];
-};
+type Submission = SubmissionDetails & TrackMetadata;
 
 function StatusPage({
   title,
@@ -65,30 +60,37 @@ const ViewClient = () => {
   useEffect(() => {
     if (!id) return;
 
-    let cancelled = false;
+    const request = new AbortController();
+    const { signal } = request;
     setLoading(true);
-    fetch(`/api/submissions/${encodeURIComponent(id)}`)
+    fetch(`/api/submissions/${encodeURIComponent(id)}`, { signal })
       .then((res) => {
         if (!res.ok) throw new Error("Submission not found");
         return res.json();
       })
-      .then((data) => {
-        if (cancelled) return;
-        setSubmission(data);
+      .then((data: SubmissionDetails) => {
+        if (signal.aborted) return;
+        setSubmission({ ...data, ...savedTrackInfo(data) });
         setError(null);
+
+        if (data.track && needsTrackInfo(data)) {
+          void fetchTrackInfo(data.track, signal).then((fallback) => {
+            if (!signal.aborted) {
+              setSubmission({ ...data, ...savedTrackInfo(data, fallback) });
+            }
+          });
+        }
       })
       .catch((err) => {
-        if (cancelled) return;
+        if (signal.aborted) return;
         setError(err.message);
         setSubmission(null);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!signal.aborted) setLoading(false);
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => request.abort();
   }, [id]);
 
   if (!id) {
@@ -125,7 +127,7 @@ const ViewClient = () => {
       id="main"
       className="story-page relative isolate mx-auto w-full max-w-4xl px-4 pb-20 pt-10 sm:px-6 lg:px-8 lg:pt-14"
     >
-      <StoryAmbience trackId={submission.track} seed={submission.id} />
+      <StoryAmbience artworkUrl={submission.trackImage} seed={submission.track || submission.id} />
 
       <div className="relative z-10">
         <StoryViewHeader />
@@ -144,7 +146,7 @@ const ViewClient = () => {
               track={submission.track}
             />
           )}
-          song={submission.track ? <StorySpotifyPlayer trackId={submission.track} /> : undefined}
+          song={submission.track ? <StorySpotifyPlayer trackId={submission.track} metadata={submission} /> : undefined}
         />
       </div>
     </main>

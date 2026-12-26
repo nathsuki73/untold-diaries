@@ -16,9 +16,9 @@ export interface SubmissionWithTrack extends Submission {
   trackImage?: string;
 }
 
-type Song = Pick<SubmissionWithTrack, "trackName" | "trackArtists" | "trackImage">;
+export type TrackMetadata = Pick<SubmissionWithTrack, "trackName" | "trackArtists" | "trackImage">;
 
-export function savedTrackInfo(item: Submission, fallback?: Song): Song {
+export function savedTrackInfo(item: Submission, fallback?: TrackMetadata): TrackMetadata {
   const artists = item.track_artists?.map((artist) => artist.trim()).filter(Boolean);
   return {
     trackName: item.track_name?.trim() || fallback?.trackName,
@@ -32,10 +32,11 @@ export function needsTrackInfo(item: Submission) {
   return Boolean(item.track && (!trackName || !trackArtists?.length || !trackImage));
 }
 
-export async function fetchTrackInfo(trackId: string): Promise<Song> {
+export async function fetchTrackInfo(trackId: string, signal?: AbortSignal): Promise<TrackMetadata> {
   try {
     const res = await fetch(`/api/spotify/get?id=${encodeURIComponent(trackId)}`, {
       cache: "no-store",
+      signal,
     });
     if (!res.ok) return {};
     const data = await res.json();
@@ -52,7 +53,7 @@ export async function fetchTrackInfo(trackId: string): Promise<Song> {
 export async function withTrackInfo(
   items: Submission[]
 ): Promise<SubmissionWithTrack[]> {
-  const lookups = new Map<string, Promise<Song>>();
+  const lookups = new Map<string, Promise<TrackMetadata>>();
   return Promise.all(
     items.map(async (item) => {
       if (!item.track || !needsTrackInfo(item)) {
