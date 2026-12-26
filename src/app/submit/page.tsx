@@ -346,6 +346,9 @@ export default function Submit() {
           tags,
           captcha: captchaToken,
           track: trackId,
+          trackName: submission.track.name,
+          trackArtists: submission.track.artists.map((artist) => artist.name),
+          trackImage: submission.track.image,
         }),
       });
       const data = await res.json().catch(() => ({}));
