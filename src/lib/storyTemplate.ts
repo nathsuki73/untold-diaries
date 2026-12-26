@@ -55,9 +55,9 @@ function drawExcerpt(
   height: number,
 ) {
   const length = message.trim().length;
-  const maxSize = length < 65 ? 94 : length < 150 ? 78 : length < 300 ? 62 : 50;
+  const maxSize = length < 65 ? 104 : length < 150 ? 88 : length < 300 ? 72 : 54;
   for (let size = maxSize; size >= 32; size -= 2) {
-    ctx.font = (size >= 60 ? "bold " : "") + size + "px " + serif;
+    ctx.font = "bold " + size + "px " + serif;
     const spacing = Math.ceil(size * 1.22);
     const lines = wrapText(ctx, message.trim(), width);
     const limit = Math.floor(height / spacing);
@@ -202,7 +202,7 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   ctx.textAlign = "left";
 
   ctx.fillStyle = softInk;
-  ctx.font = `600 ${vertical ? 45 : 40}px ${sans}`;
+  ctx.font = `500 ${vertical ? 40 : 36}px ${sans}`;
   if (input.recipient.trim()) ctx.fillText(input.recipient.trim(), x, titleY, contentWidth);
   ctx.fillStyle = ink;
   drawExcerpt(ctx, input.message, x, messageY, contentWidth, footerTop - messageY - 54);
