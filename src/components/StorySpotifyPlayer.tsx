@@ -4,30 +4,15 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { Music2, Pause, Play } from "lucide-react";
 import { loadSpotifyApi, type SpotifyController } from "@/lib/spotifyIframeApi";
-import type { TrackInfo } from "@/lib/spotify";
+import type { TrackMetadata } from "@/lib/tracks";
 import SpotifyTrackSkeleton from "./SpotifyTrackSkeleton";
 
-function CompactControls({ trackId, playing, onToggle }: {
+function CompactControls({ trackId, metadata, playing, onToggle }: {
   trackId: string;
+  metadata: TrackMetadata;
   playing: boolean;
   onToggle: () => void;
 }) {
-  const [track, setTrack] = useState<TrackInfo | null>(null);
-
-  useEffect(() => {
-    const request = new AbortController();
-    // Reuse the artwork request already cached by StoryAmbience.
-    fetch(`/api/spotify/get?id=${encodeURIComponent(trackId)}`, {
-      cache: "force-cache",
-      signal: request.signal,
-    }).then(async (response) => {
-      if (!response.ok) return;
-      const info = await response.json();
-      if (!request.signal.aborted) setTrack(info);
-    }).catch(() => { /* The player still works without metadata. */ });
-    return () => request.abort();
-  }, [trackId]);
-
   return (
     <div className="story-song-enter flex h-full items-center gap-3 px-3">
       <a
@@ -36,14 +21,14 @@ function CompactControls({ trackId, playing, onToggle }: {
         rel="noopener noreferrer"
         className="flex min-w-0 flex-1 items-center gap-3"
       >
-        {track?.image ? (
-          <Image src={track.image} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md" />
+        {metadata.trackImage ? (
+          <Image src={metadata.trackImage} width={56} height={56} alt="" unoptimized className="size-14 shrink-0 rounded-md" />
         ) : (
           <Music2 size={24} className="shrink-0 text-muted" aria-hidden="true" />
         )}
         <span className="min-w-0">
-          <span className="block truncate text-sm font-bold text-ink">{track?.name || "Spotify track"}</span>
-          <span className="mt-1 block truncate text-xs text-muted">Spotify{track?.artists.length ? ` · ${track.artists.join(", ")}` : ""}</span>
+          <span className="block truncate text-sm font-bold text-ink">{metadata.trackName || "Spotify track"}</span>
+          <span className="mt-1 block truncate text-xs text-muted">Spotify{metadata.trackArtists?.length ? ` · ${metadata.trackArtists.join(", ")}` : ""}</span>
         </span>
       </a>
       <button
@@ -58,7 +43,11 @@ function CompactControls({ trackId, playing, onToggle }: {
   );
 }
 
-export default function StorySpotifyPlayer({ trackId, autoPlay = true }: { trackId: string; autoPlay?: boolean }) {
+export default function StorySpotifyPlayer({ trackId, metadata, autoPlay = true }: {
+  trackId: string;
+  metadata: TrackMetadata;
+  autoPlay?: boolean;
+}) {
   const mount = useRef<HTMLDivElement>(null);
   const container = useRef<HTMLDivElement>(null);
   const player = useRef<SpotifyController | null>(null);
@@ -181,6 +170,7 @@ export default function StorySpotifyPlayer({ trackId, autoPlay = true }: { track
           <CompactControls
             key={trackId}
             trackId={trackId}
+            metadata={metadata}
             playing={playing}
             onToggle={() => playing ? player.current?.pause() : player.current?.play()}
           />

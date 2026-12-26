@@ -483,7 +483,13 @@ export default function Submit() {
             message={draft.story.message}
             tags={tags}
             actions={<PreviewShareButton />}
-            song={track ? <StorySpotifyPlayer trackId={track.id} autoPlay={false} /> : undefined}
+            song={track ? (
+              <StorySpotifyPlayer
+                trackId={track.id}
+                metadata={{ trackName: track.name, trackArtists: track.artists.map(({ name }) => name), trackImage: track.image }}
+                autoPlay={false}
+              />
+            ) : undefined}
           />
         </div>
       )}
