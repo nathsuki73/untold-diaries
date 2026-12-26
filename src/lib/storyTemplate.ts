@@ -140,6 +140,59 @@ function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width
   ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
 }
 
+function drawTrackRow(
+  ctx: CanvasRenderingContext2D, x: number, y: number, width: number,
+  track: TrackMetadata, cover: HTMLImageElement | null, tone: string,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  const size = 116;
+  const center = size / 2;
+  if (cover) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(0, 0, size, size, 12);
+    ctx.clip();
+    drawCover(ctx, cover, size, size);
+    ctx.restore();
+  }
+
+  const labelX = cover ? size + 22 : 0;
+  const labelWidth = width - labelX - 96;
+  const artists = track.trackArtists?.join(", ");
+  function label(text: string, baseline: number) {
+    const chars = Array.from(text);
+    if (ctx.measureText(text).width > labelWidth) {
+      while (chars.length && ctx.measureText(chars.join("") + "…").width > labelWidth) chars.pop();
+      text = chars.join("").trimEnd() + "…";
+    }
+    ctx.fillText(text, labelX, baseline);
+  }
+
+  ctx.fillStyle = "#faf7f2";
+  ctx.font = "600 30px " + sans;
+  label(track.trackName || "Spotify track", artists ? 49 : 68);
+  if (artists) {
+    ctx.fillStyle = "#e7e1ea";
+    ctx.font = "25px " + sans;
+    label(artists, 87);
+  }
+
+  ctx.translate(width - 36, center);
+  ctx.fillStyle = `hsl(${tone} 90%)`;
+  ctx.beginPath();
+  ctx.arc(0, 0, 36, 0, 2 * Math.PI);
+  ctx.fill();
+  ctx.fillStyle = `hsl(${tone} 12%)`;
+  ctx.beginPath();
+  ctx.moveTo(-9, -15);
+  ctx.lineTo(16, 0);
+  ctx.lineTo(-9, 15);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 export async function generateStoryTemplate(input: StoryTemplateInput): Promise<Blob> {
   const { width, height } = STORY_IMAGE_FORMATS[input.format];
   const vertical = input.format === "vertical";
@@ -163,7 +216,18 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
 
   ctx.fillStyle = `hsl(${palette.primary} 19%)`;
   ctx.fillRect(0, 0, width, height);
-  if (artwork) drawCover(ctx, artwork, width, height);
+  if (artwork) {
+    ctx.save();
+    if (cover) {
+      // Extend the image beyond the canvas so the blur has no transparent edges.
+      ctx.filter = "blur(9px)";
+      ctx.translate(-28, -28);
+      drawCover(ctx, cover, width + 56, height + 56);
+    } else {
+      drawCover(ctx, artwork, width, height);
+    }
+    ctx.restore();
+  }
 
   // The cover stays visible across the canvas, with deeper color under the text.
   const wash = ctx.createLinearGradient(0, 0, width * 0.72, height);
@@ -215,11 +279,8 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   ctx.fillStyle = ink;
   ctx.font = "600 32px " + sans;
   ctx.fillText("— From " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
-  if (input.metadata?.trackName) {
-    const artists = input.metadata.trackArtists?.join(", ");
-    ctx.fillStyle = softInk;
-    ctx.font = "26px " + sans;
-    ctx.fillText("♪  " + input.metadata.trackName + (artists ? " · " + artists : ""), x, footerTop + 106, textWidth);
+  if (input.metadata && (input.metadata.trackName || cover)) {
+    drawTrackRow(ctx, x, footerTop + 110, textWidth, input.metadata, cover, palette.primary);
   }
   if (date) {
     ctx.fillStyle = softInk;
