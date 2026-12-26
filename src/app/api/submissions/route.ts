@@ -89,6 +89,9 @@ export async function POST(req: NextRequest) {
       message,
       from: from || null,
       track,
+      trackName: text(body.trackName) || null,
+      trackArtists: Array.isArray(body.trackArtists) ? body.trackArtists.filter((value): value is string => typeof value === "string").map((value) => value.trim()).filter(Boolean) : [],
+      trackImage: text(body.trackImage) || null,
       tags: resolvedTags,
     });
     return NextResponse.json({ id, tags: resolvedTags.map((tag) => tag.tag) });

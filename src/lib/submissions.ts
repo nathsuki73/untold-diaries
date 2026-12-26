@@ -7,12 +7,15 @@ export interface SubmissionSummary {
   message: string;
   from: string | null;
   track: string | null;
+  track_name: string | null;
+  track_artists: string[] | null;
+  track_image: string | null;
   tag: string | null;
   tag_key: string | null;
   tags: string[];
 }
 export type SubmissionDetails = SubmissionSummary;
-export interface NewSubmission { name: string; message: string; from: string | null; track: string | null; tags: Array<{ tag: string; key: string }> }
+export interface NewSubmission { name: string; message: string; from: string | null; track: string | null; trackName: string | null; trackArtists: string[]; trackImage: string | null; tags: Array<{ tag: string; key: string }> }
 export interface PaginatedSubmissions { items: SubmissionSummary[]; total: number; page: number; page_size: number; total_pages: number }
 type RawSubmission = Omit<SubmissionSummary, "tags"> & { submission_tags?: Array<{ tag: string; tag_key: string }> };
 
@@ -23,7 +26,7 @@ function toSummary(row: RawSubmission): SubmissionSummary {
     tags: row.submission_tags?.map((item) => item.tag) ?? (tag ? [tag] : []) };
 }
 
-const columns = "id,name,message,from,track,tag,tag_key,submission_tags(tag,tag_key)";
+const columns = "id,name,message,from,track,track_name,track_artists,track_image,tag,tag_key,submission_tags(tag,tag_key)";
 // New submissions come first, followed by imported stories in source order.
 const browseOrder = "import_position.asc.nullsfirst,id.desc";
 function tagEmbed(tag?: string | null) {
@@ -67,9 +70,24 @@ export async function getSubmission(id: number): Promise<SubmissionDetails | nul
   return result.data[0] ? toSummary(result.data[0]) : null;
 }
 
+// Fill metadata for legacy stories the first time Spotify details are requested.
+// Restrict the write to rows that still lack one or more of the stored fields.
+export async function backfillTrackMetadata(data: { id: string; name: string; artists: string[]; image: string | null }) {
+  const filters = new URLSearchParams({
+    track: `eq.${data.id}`,
+    or: `(track_name.is.null,track_image.is.null,track_artists.eq.\u007b\u007d)`,
+  });
+  await supabaseRequest(`submissions?${filters.toString()}`, {
+    method: "PATCH",
+    prefer: "return=minimal",
+    body: { track_name: data.name, track_artists: data.artists, track_image: data.image },
+  });
+}
+
 export async function createSubmission(data: NewSubmission): Promise<number> {
   const result = await supabaseRequest<Array<{ id: number }>>("submissions", { method: "POST", prefer: "return=representation", body: {
     name: data.name, message: data.message, from: data.from, track: data.track,
+    track_name: data.trackName, track_artists: data.trackArtists, track_image: data.trackImage,
     tag: data.tags[0]?.tag ?? null, tag_key: data.tags[0]?.key ?? null,
   } });
   const id = result.data[0]?.id;
