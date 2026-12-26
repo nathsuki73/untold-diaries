@@ -85,8 +85,8 @@ function ShareImageOptions({ storyId, recipient, message, sender, createdAt, met
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:items-start">
-      <div className="flex h-[min(40dvh,23rem)] flex-col items-center justify-center rounded-xl border border-line bg-surface-raised p-3 sm:h-[min(50dvh,23rem)]" aria-busy={!image && failedFormat !== format}>
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:items-start">
+      <div className="flex h-[clamp(10rem,calc(100dvh-21rem),28rem)] min-w-0 items-center justify-center rounded-xl border border-line bg-surface-raised p-2 sm:h-[clamp(10rem,calc(100dvh-10rem),27rem)]" aria-busy={!image && failedFormat !== format}>
         {image ? (
           // The preview is a local blob and is downloaded at its original resolution.
           // eslint-disable-next-line @next/next/no-img-element
@@ -96,8 +96,8 @@ function ShareImageOptions({ storyId, recipient, message, sender, createdAt, met
         )}
       </div>
 
-      <div className="grid gap-4">
-        <fieldset>
+      <div className="grid min-w-0 gap-4">
+        <fieldset className="min-w-0">
           <legend className="mb-2 text-sm font-medium">Image format</legend>
           <div className="grid grid-cols-2 gap-2">
             {(Object.keys(STORY_IMAGE_FORMATS) as StoryImageFormat[]).map((option) => {
@@ -124,7 +124,7 @@ function ShareImageOptions({ storyId, recipient, message, sender, createdAt, met
           </div>
         </fieldset>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-1">
+        <div className="grid gap-2 min-[400px]:grid-cols-2 sm:grid-cols-1">
           {image ? (
             <a href={image} download={"untold-diaries-" + storyId + "-" + format + ".png"} className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent-strong px-2 text-center text-sm font-medium text-on-accent hover:bg-accent-hover">
               <Download size={17} aria-hidden="true" /> Download image
