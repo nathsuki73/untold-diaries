@@ -1,5 +1,8 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
+import { loadArtwork, sampleCover } from "@/lib/coverPalette";
 
 type StoryLetterProps = {
   recipient: string;
@@ -9,9 +12,22 @@ type StoryLetterProps = {
   actions?: ReactNode;
   song?: ReactNode;
   preview?: boolean;
+  artworkUrl?: string;
 };
 
-export default function StoryLetter({ recipient, message, sender, tags, actions, song, preview = false }: StoryLetterProps) {
+export default function StoryLetter({ recipient, message, sender, tags, actions, song, preview = false, artworkUrl }: StoryLetterProps) {
+  const [tint, setTint] = useState<{ url: string; color: string }>();
+  useEffect(() => {
+    if (!artworkUrl) return;
+    let active = true;
+    void loadArtwork(artworkUrl).then((artwork) => {
+      const palette = sampleCover(artwork);
+      if (active && palette) setTint({ url: artworkUrl, color: palette.primary });
+    }).catch(() => { /* Use the site surface when artwork cannot be sampled. */ });
+    return () => { active = false; };
+  }, [artworkUrl]);
+
+  const color = tint?.url === artworkUrl ? tint?.color : undefined;
   const signature = sender?.trim();
   const hasRecipient = Boolean(recipient.trim());
   const hasHeader = hasRecipient || Boolean(actions);
@@ -23,13 +39,12 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
       : "text-lg leading-8 sm:leading-8";
 
   return (
-    <article className="story-card-enter mt-6 rounded-2xl border border-line bg-surface p-4 min-[390px]:p-5 sm:p-8 lg:p-10">
+    <article data-cover-tint={color ? "true" : undefined} style={color ? { "--letter-color": color } as CSSProperties : undefined} className="story-letter story-card-enter mt-6 rounded-2xl border border-line bg-surface p-4 min-[390px]:p-5 sm:p-8 lg:p-10">
       {hasHeader && (
         <header className="flex items-start justify-between gap-3">
           {hasRecipient && (
             <h2 id="story-title" className="story-text-enter min-w-0 truncate font-serif text-lg leading-6 tracking-[-0.02em] text-ink sm:text-xl sm:leading-7">
-              <span className="font-sans text-sm font-normal tracking-normal text-muted">To: </span>
-              <span className="text-ink">{recipient}</span>
+              {recipient}
             </h2>
           )}
           {actions && <div className="ml-auto shrink-0">{actions}</div>}

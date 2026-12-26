@@ -147,6 +147,26 @@ textarea::placeholder {
 }
 
 /* Keep the fixed artwork behind the site's navigation and footer. */
+.story-letter[data-cover-tint="true"] {
+  --surface: hsl(var(--letter-color) 94%);
+  --surface-raised: hsl(var(--letter-color) 88%);
+  --ink: hsl(var(--letter-color) 13%);
+  --muted: hsl(var(--letter-color) 32%);
+  --accent: hsl(var(--letter-color) 30%);
+  --line: hsl(var(--letter-color) 82%);
+  background-image: url("/kit/paper-grain.svg");
+  background-blend-mode: soft-light;
+}
+
+[data-theme="dark"] .story-letter[data-cover-tint="true"] {
+  --surface: hsl(var(--letter-color) 15%);
+  --surface-raised: hsl(var(--letter-color) 22%);
+  --ink: hsl(var(--letter-color) 96%);
+  --muted: hsl(var(--letter-color) 78%);
+  --accent: hsl(var(--letter-color) 82%);
+  --line: hsl(var(--letter-color) 32%);
+}
+
 body:has(.story-ambience[data-active="true"]) > :is(header, footer) {
   z-index: 1;
   background-color: color-mix(in srgb, var(--bg) 88%, transparent);
