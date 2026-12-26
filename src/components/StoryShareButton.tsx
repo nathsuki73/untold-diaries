@@ -3,13 +3,14 @@
 import { useCallback, useState } from "react";
 import { Share2 } from "lucide-react";
 import StoryShareModal from "./StoryShareModal";
+import type { TrackMetadata } from "@/lib/tracks";
 
 type StoryShareButtonProps = {
   storyId: number;
   recipient: string;
   message: string;
   sender?: string | null;
-  track?: string | null;
+  metadata?: TrackMetadata;
 };
 
 export default function StoryShareButton({
@@ -17,7 +18,7 @@ export default function StoryShareButton({
   recipient,
   message,
   sender,
-  track,
+  metadata,
 }: StoryShareButtonProps) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
@@ -42,7 +43,7 @@ export default function StoryShareButton({
         recipient={recipient}
         message={message}
         sender={sender}
-        track={track}
+        metadata={metadata}
       />
     </>
   );

@@ -143,7 +143,7 @@ const ViewClient = () => {
               recipient={submission.name}
               message={submission.message}
               sender={submission.from}
-              track={submission.track}
+              metadata={submission}
             />
           )}
           song={submission.track ? <StorySpotifyPlayer trackId={submission.track} metadata={submission} /> : undefined}
