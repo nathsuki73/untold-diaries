@@ -129,7 +129,7 @@ function dateParts(value?: string | null) {
   if (Number.isNaN(date.valueOf())) return { date: "", time: "" };
   return {
     date: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date).toUpperCase(),
-    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date).replace(/\s/g, "").toUpperCase(),
+    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date).replace(/\s+/g, " ").toUpperCase(),
   };
 }
 
@@ -146,8 +146,7 @@ function drawTrackRow(
 ) {
   ctx.save();
   ctx.translate(x, y);
-  const size = 116;
-  const center = size / 2;
+  const size = 104;
   if (cover) {
     ctx.save();
     ctx.beginPath();
@@ -158,7 +157,7 @@ function drawTrackRow(
   }
 
   const labelX = cover ? size + 22 : 0;
-  const labelWidth = width - labelX - 96;
+  const labelWidth = width - labelX;
   const artists = track.trackArtists?.join(", ");
   function label(text: string, baseline: number) {
     const chars = Array.from(text);
@@ -171,17 +170,40 @@ function drawTrackRow(
 
   ctx.fillStyle = "#faf7f2";
   ctx.font = "600 30px " + sans;
-  label(track.trackName || "Spotify track", artists ? 49 : 68);
+  label(track.trackName || "Spotify track", artists ? 43 : 62);
   if (artists) {
     ctx.fillStyle = "#e7e1ea";
     ctx.font = "25px " + sans;
-    label(artists, 87);
+    label(artists, 81);
   }
 
-  ctx.translate(width - 36, center);
-  ctx.fillStyle = `hsl(${tone} 90%)`;
+  const highlight = `hsl(${tone} 90%)`;
+  const progress = Math.round(width * 0.32);
+  ctx.translate(0, size + 28);
+  ctx.fillStyle = "rgba(255,255,255,.32)";
+  ctx.fillRect(0, -2, width, 4);
+  ctx.fillStyle = highlight;
+  ctx.fillRect(0, -2, progress, 4);
   ctx.beginPath();
-  ctx.arc(0, 0, 36, 0, 2 * Math.PI);
+  ctx.arc(progress, 0, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.translate(width / 2, 58);
+  for (const direction of [-1, 1]) {
+    ctx.save();
+    ctx.scale(direction, 1);
+    ctx.translate(105, 0);
+    ctx.fillRect(10, -13, 4, 26);
+    ctx.beginPath();
+    ctx.moveTo(-12, -13);
+    ctx.lineTo(10, 0);
+    ctx.lineTo(-12, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.beginPath();
+  ctx.arc(0, 0, 33, 0, 2 * Math.PI);
   ctx.fill();
   ctx.fillStyle = `hsl(${tone} 12%)`;
   ctx.beginPath();
@@ -258,12 +280,18 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const ink = "#faf7f2";
   const softInk = "#e7e1ea";
 
+  const headerY = vertical ? 96 : 85;
   ctx.font = "600 24px " + sans;
-  ctx.fillStyle = ink;
-  ctx.textAlign = "right";
   const { date, time } = dateParts(input.createdAt);
-  if (time) ctx.fillText(time, right, vertical ? 96 : 85);
-  ctx.textAlign = "left";
+  if (date) {
+    ctx.fillStyle = softInk;
+    ctx.fillText(date + " AT " + time, x, headerY);
+  }
+  const brand = "Untold Diaries";
+  const brandX = right - ctx.measureText(brand).width;
+  ctx.fillStyle = ink;
+  if (logo) ctx.drawImage(logo, brandX - 42, headerY - 25, 31, 31);
+  ctx.fillText(brand, brandX, headerY);
 
   ctx.fillStyle = softInk;
   ctx.font = `500 ${vertical ? 40 : 36}px ${sans}`;
@@ -273,29 +301,15 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
 
   ctx.fillStyle = "rgba(255,255,255,.42)";
   ctx.fillRect(x, footerTop - 42, contentWidth, 2);
-  drawQr(ctx, input.destinationUrl, right - qrWidth, footerTop + 4, palette.primary, logo);
+  drawQr(ctx, input.destinationUrl, right - qrWidth, footerTop + 24, palette.primary, logo);
 
   const textWidth = contentWidth - qrWidth - 30;
   ctx.fillStyle = ink;
   ctx.font = "600 32px " + sans;
   ctx.fillText("— From " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
   if (input.metadata && (input.metadata.trackName || cover)) {
-    drawTrackRow(ctx, x, footerTop + 110, textWidth, input.metadata, cover, palette.primary);
+    drawTrackRow(ctx, x, footerTop + 88, textWidth, input.metadata, cover, palette.primary);
   }
-  if (date) {
-    ctx.fillStyle = softInk;
-    ctx.font = "600 24px " + sans;
-    ctx.fillText(date, x, bottom + 6, textWidth);
-  }
-
-  ctx.fillStyle = ink;
-  ctx.font = "600 24px " + sans;
-  const brand = "Untold Diaries";
-  const brandWidth = ctx.measureText(brand).width;
-  if (logo) ctx.drawImage(logo, right - brandWidth - 42, bottom - 20, 31, 31);
-  ctx.textAlign = "right";
-  ctx.fillText(brand, right, bottom + 6);
-  ctx.textAlign = "left";
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");
