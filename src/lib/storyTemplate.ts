@@ -54,9 +54,11 @@ function drawExcerpt(
   width: number,
   height: number,
 ) {
-  for (const size of [52, 46, 40, 36, 32]) {
-    ctx.font = size + "px " + serif;
-    const spacing = Math.ceil(size * 1.32);
+  const length = message.trim().length;
+  const maxSize = length < 65 ? 94 : length < 150 ? 78 : length < 300 ? 62 : 50;
+  for (let size = maxSize; size >= 32; size -= 2) {
+    ctx.font = (size >= 60 ? "bold " : "") + size + "px " + serif;
+    const spacing = Math.ceil(size * 1.22);
     const lines = wrapText(ctx, message.trim(), width);
     const limit = Math.floor(height / spacing);
     if (lines.length > limit && size !== 32) continue;
@@ -71,32 +73,64 @@ function drawExcerpt(
   }
 }
 
-function drawQr(ctx: CanvasRenderingContext2D, url: string, x: number, y: number) {
-  const { modules } = QRCode.create(url, { errorCorrectionLevel: "M" });
-  const quietZone = 4;
-  const scale = Math.floor(204 / (modules.size + quietZone * 2));
-  const size = (modules.size + quietZone * 2) * scale;
-  const inset = Math.floor((204 - size) / 2);
+const qrWidth = 270;
 
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(x, y, 204, 204);
-  ctx.fillStyle = "#12151f";
-  for (let row = 0; row < modules.size; row++) {
-    for (let col = 0; col < modules.size; col++) {
-      if (modules.get(row, col)) {
-        ctx.fillRect(x + inset + (col + quietZone) * scale, y + inset + (row + quietZone) * scale, scale, scale);
-      }
+function drawQr(
+  ctx: CanvasRenderingContext2D, url: string, x: number, y: number,
+  tone: string, logo: HTMLImageElement | null,
+) {
+  const { modules } = QRCode.create(url, { errorCorrectionLevel: "H" });
+  const n = modules.size;
+  // Four clear modules on each side isolate the code from artwork and grain.
+  const unit = Math.floor(qrWidth / (n + 8));
+  const inset = Math.floor((qrWidth - n * unit) / 2);
+  const paper = `hsl(${tone} 88%)`;
+  const ink = `hsl(${tone} 10%)`;
+  const rounded = (left: number, top: number, side: number, radius: number, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(left, top, side, side, radius);
+    ctx.fill();
+  };
+
+  ctx.save();
+  ctx.translate(x + inset, y + inset);
+  rounded(-inset, -inset, qrWidth, 22, paper);
+  const last = n - 7;
+  for (let row = 0; row < n; row++) {
+    for (let col = 0; col < n; col++) {
+      if (!modules.get(row, col)) continue;
+      if ((row < 7 && (col < 7 || col >= last)) || (col < 7 && row >= last)) continue;
+      const radius = modules.isReserved(row, col) ? 0 : unit * 0.36;
+      rounded(col * unit, row * unit, unit, radius, ink);
     }
   }
+  for (const [col, row] of [[0, 0], [last, 0], [0, last]]) {
+    for (let i = 0; i < 3; i++) {
+      rounded((col + i) * unit, (row + i) * unit, (7 - 2 * i) * unit,
+        (1.8 - 0.4 * i) * unit, i === 1 ? paper : ink);
+    }
+  }
+  // Larger QR versions can have an alignment marker at the center.
+  const center = Math.floor(n / 2);
+  if (logo && !modules.isReserved(center, center)) {
+    const side = 7 * unit;
+    const start = (center - 3) * unit;
+    rounded(start - unit, start - unit, side + 2 * unit, 2 * unit, paper);
+    rounded(start, start, side, 1.6 * unit, ink);
+    ctx.drawImage(logo, start + unit, start + unit, side - 2 * unit, side - 2 * unit);
+  }
+  ctx.restore();
 }
 
-function dateLabel(value?: string | null) {
-  if (!value) return "";
+function dateParts(value?: string | null) {
+  if (!value) return { date: "", time: "" };
   const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return "";
-  const day = new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date);
-  const time = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
-  return day.toUpperCase() + " AT " + time.replace(/\s/g, "").toUpperCase();
+  if (Number.isNaN(date.valueOf())) return { date: "", time: "" };
+  return {
+    date: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date).toUpperCase(),
+    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date).replace(/\s/g, "").toUpperCase(),
+  };
 }
 
 function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
@@ -154,22 +188,30 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const right = width - (vertical ? 166 : 82);
   const contentWidth = right - x;
   const titleY = vertical ? 413 : 166;
-  const messageY = titleY + (input.recipient.trim() ? 116 : 0);
+  const messageY = titleY + (input.recipient.trim() ? 110 : 0);
   const bottom = vertical ? 1660 : 978;
-  const footerTop = bottom - 240;
+  const footerTop = bottom - qrWidth - 50;
   const ink = "#faf7f2";
   const softInk = "#e7e1ea";
 
+  ctx.font = "600 24px " + sans;
   ctx.fillStyle = ink;
-  ctx.font = `700 ${vertical ? 81 : 70}px ${serif}`;
+  ctx.textAlign = "right";
+  const { date, time } = dateParts(input.createdAt);
+  if (time) ctx.fillText(time, right, vertical ? 96 : 85);
+  ctx.textAlign = "left";
+
+  ctx.fillStyle = softInk;
+  ctx.font = `600 ${vertical ? 45 : 40}px ${sans}`;
   if (input.recipient.trim()) ctx.fillText(input.recipient.trim(), x, titleY, contentWidth);
+  ctx.fillStyle = ink;
   drawExcerpt(ctx, input.message, x, messageY, contentWidth, footerTop - messageY - 54);
 
   ctx.fillStyle = "rgba(255,255,255,.42)";
   ctx.fillRect(x, footerTop - 42, contentWidth, 2);
-  drawQr(ctx, input.destinationUrl, right - 204, footerTop + 4);
+  drawQr(ctx, input.destinationUrl, right - qrWidth, footerTop + 4, palette.primary, logo);
 
-  const textWidth = contentWidth - 230;
+  const textWidth = contentWidth - qrWidth - 30;
   ctx.fillStyle = ink;
   ctx.font = "600 32px " + sans;
   ctx.fillText("— From " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
@@ -179,7 +221,6 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
     ctx.font = "26px " + sans;
     ctx.fillText("♪  " + input.metadata.trackName + (artists ? " · " + artists : ""), x, footerTop + 106, textWidth);
   }
-  const date = dateLabel(input.createdAt);
   if (date) {
     ctx.fillStyle = softInk;
     ctx.font = "600 24px " + sans;
@@ -188,11 +229,12 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
 
   ctx.fillStyle = ink;
   ctx.font = "600 24px " + sans;
-  const brand = "Untol Stories";
+  const brand = "Untold Diaries";
   const brandWidth = ctx.measureText(brand).width;
-  if (logo) ctx.drawImage(logo, right - brandWidth - 40, bottom - 20, 27, 27);
+  if (logo) ctx.drawImage(logo, right - brandWidth - 42, bottom - 20, 31, 31);
   ctx.textAlign = "right";
   ctx.fillText(brand, right, bottom + 6);
+  ctx.textAlign = "left";
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("PNG export failed")), "image/png");
