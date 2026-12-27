@@ -80,6 +80,8 @@ function PreviewShareButton() {
   );
 }
 
+const commandLabels: Record<MessageCommand, string> = { to: "To", from: "From" };
+
 function getCommandSuggestion(value: string, caret: number, tokens: ReturnType<typeof scanStoryTokens>): Omit<CommandSuggestion, "left" | "top"> | null {
   const beforeCaret = value.slice(0, caret);
   const token = beforeCaret.match(/(?:^|\s)(\S+)$/)?.[1]?.toLowerCase();
@@ -407,7 +409,7 @@ export default function Submit() {
     const before = message.slice(0, commandSuggestion.start);
     const after = message.slice(commandSuggestion.end);
     const separator = after && /^\s/.test(after) ? "" : " ";
-    const insertion = `${command}:${separator}`;
+    const insertion = `${commandLabels[command]}:${separator}`;
     const nextMessage = `${before}${insertion}${after}`;
     const nextCaret = before.length + insertion.length;
 
@@ -601,7 +603,7 @@ export default function Submit() {
                   onClick={() => insertMessageCommand(commandSuggestion.command)}
                   className="flex min-h-11 w-full items-center justify-between gap-4 rounded-lg border border-accent/30 bg-accent/5 px-3 text-left text-sm text-ink transition-colors hover:border-accent/50 hover:bg-surface-raised focus-visible:border-accent/50 focus-visible:bg-surface-raised focus-visible:outline-none"
                 >
-                  <span className="font-medium">{commandSuggestion.command}:</span>
+                  <span className="font-medium">{commandLabels[commandSuggestion.command]}:</span>
                   <span className="text-xs text-muted">
                     {commandSuggestion.command === "to" ? "Recipient" : "Sender"}
                   </span>
