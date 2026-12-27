@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 
+import "@fontsource-variable/lora";
 import { formatStoryDate } from "@/lib/storyDate";
 import Link from "next/link";
 import { Music2 } from "lucide-react";
@@ -43,7 +44,7 @@ export default function BrowseStoryCard({
   const message = story.message?.trim();
   const length = message ? countStoryCharacters(message) : 0;
   const longMessage = length > MAX_UNCLAMPED_MESSAGE_LENGTH;
-  const messageSize = compact ? "text-lg" : length <= 60 ? "text-[1.65rem]" : "text-xl";
+  const messageSize = compact ? "text-lg" : length <= 60 ? "text-2xl" : "text-xl";
   const messageClamp = compact ? "line-clamp-2" : longMessage ? "line-clamp-4" : "";
   const sender = story.from?.trim();
   const rawDate =
@@ -78,9 +79,9 @@ export default function BrowseStoryCard({
         className="absolute inset-0 z-0 rounded-xl"
       />
 
-      <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col">
+      <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col text-story-meta">
         {(recipient || date) && (
-          <header className={`@container flex items-start gap-3 text-muted ${compact ? "mb-2" : "mb-4"}`}>
+          <header className={`@container flex items-start gap-3 ${compact ? "mb-2" : "mb-4"}`}>
             {recipient && (
               <h2 className="line-clamp-2 min-w-0 text-[13px] leading-4 [overflow-wrap:anywhere] @min-[18rem]:leading-5">
                 {recipient}
@@ -95,19 +96,19 @@ export default function BrowseStoryCard({
         )}
 
         {message && (
-          <p className={`font-serif font-semibold leading-[1.3] [overflow-wrap:anywhere] text-ink ${compact ? "mb-1" : "mb-3"} ${messageSize} ${messageClamp}`}>
+          <p className={`font-story font-medium leading-[1.4] [overflow-wrap:anywhere] text-ink ${compact ? "mb-1" : "mb-3"} ${messageSize} ${messageClamp}`}>
             {message}
           </p>
         )}
 
         {sender && (
-          <p className={`text-[13px] leading-5 text-muted [overflow-wrap:anywhere] ${compact ? "mb-1 truncate" : "mb-4"}`}>
+          <p className={`text-[13px] leading-5 [overflow-wrap:anywhere] ${compact ? "mb-1 truncate" : "mb-4"}`}>
             — {sender}
           </p>
         )}
 
         {tags.length > 0 && (
-          <p className={`flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere] ${compact ? "mb-2 max-h-5 overflow-hidden" : "mb-3"}`}>
+          <p className={`flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 [overflow-wrap:anywhere] ${compact ? "mb-2 max-h-5 overflow-hidden" : "mb-3"}`}>
             {tags.map((tag) => compact ? (
               <span key={tag}>#{tag}</span>
             ) : (
@@ -138,19 +139,19 @@ export default function BrowseStoryCard({
             ) : (
               <span
                 aria-hidden="true"
-                className={`inline-flex ${compact ? "h-9 w-9" : "h-11 w-11"} shrink-0 items-center justify-center rounded-md border border-line bg-surface-raised text-muted`}
+                className={`inline-flex ${compact ? "h-9 w-9" : "h-11 w-11"} shrink-0 items-center justify-center rounded-md border border-line bg-surface-raised`}
               >
                 <Music2 size={18} />
               </span>
             )}
             <div className="min-w-0 flex-1">
               <p
-                className="truncate text-[13px] font-bold text-ink"
+                className="truncate text-[13px] text-muted"
                 title={songTitle}
               >
                 {songTitle}
               </p>
-              <p className="mt-0.5 truncate text-xs text-muted" title={songArtist}>
+              <p className="mt-0.5 truncate text-xs" title={songArtist}>
                 {songArtist}
               </p>
             </div>

@@ -11,6 +11,7 @@
   --line-strong: #c8c8c1;
   --ink: #1b1c1a;
   --muted: #5d5f5a;
+  --story-meta: #6b6d68;
   --accent: #6248bd;
   --accent-strong: #5636b8;
   --accent-hover: #6a4fd0;
@@ -29,6 +30,7 @@
   --line-strong: #414a60;
   --ink: #f1f0f5;
   --muted: #aeb0c2;
+  --story-meta: #9195a6;
   --accent: #b6a4ff;
   --accent-strong: #6d4acb;
   --accent-hover: #7d5bdd;
@@ -40,6 +42,7 @@
 @theme inline {
   --font-sans: var(--font-inter);
   --font-serif: var(--font-newsreader);
+  --font-story: "Lora Variable", var(--font-newsreader), serif;
 
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -48,6 +51,7 @@
   --color-line-strong: var(--line-strong);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
+  --color-story-meta: var(--story-meta);
   --color-accent: var(--accent);
   --color-accent-strong: var(--accent-strong);
   --color-accent-hover: var(--accent-hover);
