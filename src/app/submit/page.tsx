@@ -526,7 +526,7 @@ export default function Submit() {
                 rows={7}
                 maxLength={MAX_DRAFT_LENGTH}
                 required
-                placeholder="Write your note. Add #tags to group it (optional)."
+                placeholder={"To: Alex Rivera\nWrite your note here. Add #tags if you like.\nFrom: Sam Lee"}
                 aria-invalid={messageError ? true : undefined}
                 aria-describedby={messageError ? "message-error" : undefined}
                 aria-autocomplete="list"
@@ -653,6 +653,7 @@ export default function Submit() {
                 </div>
               )}
             </div>
+            <p className="mt-2 text-xs text-muted">Use a separate line for each optional name. Press Enter after the full name.</p>
             {linkedTag && (
               <button type="button" onClick={() => setLinkedTag(null)} className="mt-2 text-sm text-muted">
                 #{linkedTag} <span aria-label="Remove tag">×</span>

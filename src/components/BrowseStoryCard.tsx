@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-img-element */
 
+import { formatStoryDate } from "@/lib/storyDate";
 import Link from "next/link";
 import { Music2 } from "lucide-react";
 import { countStoryCharacters } from "@/lib/storyMessage";
@@ -27,14 +28,6 @@ export type BrowseStory = {
   tags?: string[];
 };
 
-function formatDate(value: string) {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return null;
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
-    parsed
-  );
-}
-
 export default function BrowseStoryCard({
   story,
   compact = false,
@@ -56,7 +49,7 @@ export default function BrowseStoryCard({
     story.submitted_at ??
     story.date ??
     null;
-  const date = rawDate ? formatDate(rawDate) : null;
+  const date = formatStoryDate(rawDate);
   const tags = story.tags?.length ? story.tags : story.tag?.trim() ? [story.tag.trim()] : [];
 
   const hasTrack = Boolean(story.track);
@@ -85,16 +78,14 @@ export default function BrowseStoryCard({
       <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col">
         {recipient && (
           <div className="min-w-0">
-            <p className="text-xs text-muted">To</p>
             <h2 className="truncate font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
               {recipient}
             </h2>
           </div>
         )}
 
-        {!compact && date && rawDate && (
+        {date && rawDate && (
           <p className="mt-3 text-xs text-muted">
-            Date{" "}
             <time dateTime={rawDate} className="font-medium text-ink">
               {date}
             </time>
@@ -160,7 +151,7 @@ export default function BrowseStoryCard({
 
         {sender && (
           <p className="mt-3 text-right text-xs text-muted [overflow-wrap:anywhere]">
-            From {sender}
+            — {sender}
           </p>
         )}
       </div>

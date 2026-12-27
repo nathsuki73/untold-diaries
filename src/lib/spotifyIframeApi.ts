@@ -30,10 +30,12 @@ export function loadSpotifyApi() {
     script.src = "https://open.spotify.com/embed/iframe-api/v1";
     script.async = true;
     host.onSpotifyIframeApiReady = (api) => {
+      script.onerror = null;
       window.clearTimeout(timeout);
       resolve(api);
     };
     const fail = () => {
+      script.onerror = null;
       window.clearTimeout(timeout);
       script.remove();
       pending = undefined;

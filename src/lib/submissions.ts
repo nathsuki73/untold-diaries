@@ -10,14 +10,15 @@ export interface SubmissionSummary {
   track_name: string | null;
   track_artists: string[] | null;
   track_image: string | null;
+  created_at: string | null;
   tag: string | null;
   tag_key: string | null;
   tags: string[];
 }
-export type SubmissionDetails = SubmissionSummary & { created_at: string | null };
+export type SubmissionDetails = SubmissionSummary;
 export interface NewSubmission { name: string; message: string; from: string | null; track: string | null; trackName: string | null; trackArtists: string[]; trackImage: string | null; tags: Array<{ tag: string; key: string }> }
 export interface PaginatedSubmissions { items: SubmissionSummary[]; total: number; page: number; page_size: number; total_pages: number }
-type RawSubmission = Omit<SubmissionSummary, "tags"> & { created_at?: string | null; submission_tags?: Array<{ tag: string; tag_key: string }> };
+type RawSubmission = Omit<SubmissionSummary, "tags"> & { submission_tags?: Array<{ tag: string; tag_key: string }> };
 
 function toSummary(row: RawSubmission): SubmissionSummary {
   const tag = normalizeTag(row.tag);
@@ -25,11 +26,12 @@ function toSummary(row: RawSubmission): SubmissionSummary {
     track_name: row.track_name ?? null,
     track_artists: row.track_artists ?? [],
     track_image: row.track_image ?? null,
+    created_at: row.created_at ?? null,
     tag, tag_key: row.tag_key?.toLowerCase() ?? null,
     tags: row.submission_tags?.map((item) => item.tag) ?? (tag ? [tag] : []) };
 }
 
-const columns = "id,name,message,from,track,track_name,track_artists,track_image,tag,tag_key,submission_tags(tag,tag_key)";
+const columns = "id,name,message,from,track,track_name,track_artists,track_image,created_at,tag,tag_key,submission_tags(tag,tag_key)";
 // New submissions come first, followed by imported stories in source order.
 const browseOrder = "import_position.asc.nullsfirst,id.desc";
 function tagEmbed(tag?: string | null) {
@@ -71,7 +73,7 @@ export async function searchSubmissions(search: string, page: number, pageSize: 
 export async function getSubmission(id: number): Promise<SubmissionDetails | null> {
   const result = await supabaseRequest<RawSubmission[]>(`submissions?${query({ select: "*,submission_tags(tag,tag_key)", id: `eq.${id}`, limit: 1 })}`);
   const row = result.data[0];
-  return row ? { ...toSummary(row), created_at: row.created_at ?? null } : null;
+  return row ? toSummary(row) : null;
 }
 
 // Filter each write by the field it fills so partial lookups and concurrent

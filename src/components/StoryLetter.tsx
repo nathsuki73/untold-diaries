@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { formatStoryDate } from "@/lib/storyDate";
 import Link from "next/link";
 import { loadArtwork, sampleCover } from "@/lib/coverPalette";
 
 type StoryLetterProps = {
+  createdAt?: string | null;
   recipient: string;
   message: string;
   sender?: string | null;
@@ -15,7 +17,7 @@ type StoryLetterProps = {
   artworkUrl?: string;
 };
 
-export default function StoryLetter({ recipient, message, sender, tags, actions, song, preview = false, artworkUrl }: StoryLetterProps) {
+export default function StoryLetter({ createdAt, recipient, message, sender, tags, actions, song, preview = false, artworkUrl }: StoryLetterProps) {
   const [tint, setTint] = useState<{ url: string; color: string }>();
   useEffect(() => {
     if (!artworkUrl) return;
@@ -28,6 +30,7 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
   }, [artworkUrl]);
 
   const color = tint?.url === artworkUrl ? tint?.color : undefined;
+  const date = formatStoryDate(createdAt);
   const signature = sender?.trim();
   const hasRecipient = Boolean(recipient.trim());
   const hasHeader = hasRecipient || Boolean(actions);
@@ -40,10 +43,11 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
 
   return (
     <article data-cover-tint={color ? "true" : undefined} style={color ? { "--letter-color": color } as CSSProperties : undefined} className="story-letter story-card-enter mt-6 rounded-2xl border border-line bg-surface p-4 min-[390px]:p-5 sm:p-8 lg:p-10">
+      {date && createdAt && <time className="mb-3 block text-xs text-muted" dateTime={createdAt}>{date}</time>}
       {hasHeader && (
         <header className="flex items-start justify-between gap-3">
           {hasRecipient && (
-            <h2 id="story-title" className="story-text-enter min-w-0 truncate font-serif text-lg leading-6 tracking-[-0.02em] text-ink sm:text-xl sm:leading-7">
+            <h2 id="story-title" className="story-text-enter min-w-0 [overflow-wrap:anywhere] font-serif text-lg leading-6 tracking-[-0.02em] text-ink sm:text-xl sm:leading-7">
               {recipient}
             </h2>
           )}
@@ -69,7 +73,7 @@ export default function StoryLetter({ recipient, message, sender, tags, actions,
 
       {signature && (
         <p className="story-text-enter mt-4 text-left text-sm leading-6 text-muted [overflow-wrap:anywhere] sm:mt-5">
-          — From {signature}
+          — {signature}
         </p>
       )}
 
