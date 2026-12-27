@@ -1,3 +1,4 @@
+import { formatStoryDate } from "@/lib/storyDate";
 import QRCode from "qrcode";
 import { fallbackPalette, loadArtwork, sampleCover } from "@/lib/coverPalette";
 import type { TrackMetadata } from "@/lib/tracks";
@@ -131,16 +132,6 @@ function drawQr(
     ctx.drawImage(logo, start + unit, start + unit, side - 2 * unit, side - 2 * unit);
   }
   ctx.restore();
-}
-
-function dateParts(value?: string | null) {
-  if (!value) return { date: "", time: "" };
-  const date = new Date(value);
-  if (Number.isNaN(date.valueOf())) return { date: "", time: "" };
-  return {
-    date: new Intl.DateTimeFormat("en-GB", { day: "2-digit", month: "short", year: "numeric" }).format(date).toUpperCase(),
-    time: new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(date).replace(/\s+/g, " ").toUpperCase(),
-  };
 }
 
 function drawCover(ctx: CanvasRenderingContext2D, image: HTMLImageElement, width: number, height: number) {
@@ -293,10 +284,10 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
 
   const headerY = vertical ? 176 : 85;
   ctx.font = "600 28px " + sans;
-  const { date, time } = dateParts(input.createdAt);
+  const date = formatStoryDate(input.createdAt);
   if (date) {
     ctx.fillStyle = softInk;
-    ctx.fillText(date + " AT " + time, x, headerY);
+    ctx.fillText(date, x, headerY);
   }
   const brand = "Untold Diaries";
   const brandX = right - ctx.measureText(brand).width;
@@ -317,7 +308,7 @@ export async function generateStoryTemplate(input: StoryTemplateInput): Promise<
   const textWidth = contentWidth - qrWidth - 30;
   ctx.fillStyle = ink;
   ctx.font = "600 32px " + sans;
-  ctx.fillText("— From " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
+  ctx.fillText("— " + (input.sender?.trim() || "anonymous"), x, footerTop + 56, textWidth);
   if (input.metadata && (input.metadata.trackName || cover)) {
     drawTrackRow(ctx, x, footerTop + 88, textWidth, input.metadata, cover, palette.primary);
   }

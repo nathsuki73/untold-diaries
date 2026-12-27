@@ -133,6 +133,7 @@ const ViewClient = () => {
         <StoryViewHeader />
 
         <StoryLetter
+          createdAt={submission.created_at}
           recipient={submission.name}
           artworkUrl={submission.trackImage}
           message={submission.message}

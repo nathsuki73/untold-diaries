@@ -17,8 +17,8 @@ type StoryToken = { start: number; end: number } & (
 export function scanStoryTokens(value: string): StoryToken[] {
   const tokens: StoryToken[] = [];
   const tokenPattern = /(?:^|\s)(?:(to|from):|#([\p{L}\p{N}_-]{1,60})(?=\s|$))/giu;
-  // A name stays on the command's line and cannot begin with another command.
-  const namePattern = /[^\S\r\n\u2028\u2029]*(?!(?:to|from):)(?:"([^"\r\n\u2028\u2029]*)"|(?!")([^\s#]+)|("[^"\r\n\u2028\u2029]*))/iy;
+  // Unquoted names run to the newline. Keep explicitly quoted names compatible.
+  const namePattern = /[^\S\r\n\u2028\u2029]*(?:"([^"\r\n\u2028\u2029]*)"|("[^"\r\n\u2028\u2029]*)|([^\r\n\u2028\u2029]*))/y;
 
   for (let match = tokenPattern.exec(value); match; match = tokenPattern.exec(value)) {
     const start = tokenPattern.lastIndex - match[0].trimStart().length;
@@ -35,8 +35,8 @@ export function scanStoryTokens(value: string): StoryToken[] {
       command: match[1].toLowerCase() as MessageCommand,
       start,
       end: tokenPattern.lastIndex,
-      name: (name?.[1] ?? name?.[2] ?? "").trim(),
-      unclosedQuote: Boolean(name?.[3]),
+      name: (name?.[1] ?? name?.[3] ?? "").trim(),
+      unclosedQuote: Boolean(name?.[2]),
     });
   }
   return tokens;

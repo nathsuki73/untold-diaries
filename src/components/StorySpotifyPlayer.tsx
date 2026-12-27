@@ -83,6 +83,7 @@ export default function StorySpotifyPlayer({ trackId, metadata, autoPlay = true 
   }, []);
 
   const measured = compact !== null;
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     const element = mount.current;
     if (!element || !measured) return;
@@ -96,22 +97,31 @@ export default function StorySpotifyPlayer({ trackId, metadata, autoPlay = true 
     setPlaying(false);
 
     function cleanup() {
+      if (disposed) return;
       disposed = true;
       window.clearTimeout(timeout);
-      player.current?.destroy();
+      const controller = player.current;
       player.current = null;
+      try {
+        controller?.destroy();
+      } catch {
+        // Spotify may have already detached the iframe after a failed load.
+      }
       element?.replaceChildren();
     }
 
     function unavailable() {
       if (disposed) return;
       cleanup();
-      setStatus("unavailable");
+      if (attempt === 0) setAttempt(1);
+      else setStatus("unavailable");
     }
 
-    const timeout = window.setTimeout(unavailable, 15000);
+    let timeout: number | undefined;
     loadSpotifyApi().then((api) => {
       if (disposed) return;
+      // Start the frame deadline after the script has loaded on slow connections.
+      timeout = window.setTimeout(unavailable, 20000);
       api.createController(target, {
         width: "100%",
         height: element.clientHeight,
@@ -132,6 +142,9 @@ export default function StorySpotifyPlayer({ trackId, metadata, autoPlay = true 
         controller.addListener("playback_started", () => {
           if (disposed) return;
           started = true;
+          ready = true;
+          window.clearTimeout(timeout);
+          setStatus("ready");
           setPlaying(true);
         });
         controller.addListener("playback_update", ({ data }) => {
@@ -150,16 +163,19 @@ export default function StorySpotifyPlayer({ trackId, metadata, autoPlay = true 
     }).catch(unavailable);
 
     return cleanup;
-  }, [trackId, measured, autoPlay]);
+  }, [trackId, measured, autoPlay, attempt]);
 
   return (
     <div ref={container} className="@container">
       <div className={`relative h-[80px] overflow-hidden rounded-xl bg-surface-raised ${compact ? "" : "@min-[420px]:h-[152px]"}`}>
         {status === "loading" && <SpotifyTrackSkeleton variant="player" expanded={!compact} />}
         {status === "unavailable" && (
-          <p role="status" className="absolute inset-0 grid place-items-center text-center text-sm text-muted">
-            Spotify couldn’t load.
-          </p>
+          <div className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 text-sm text-muted">
+            <span role="status">Spotify couldn’t load.</span>
+            <button type="button" onClick={() => setAttempt(0)} className="min-h-11 px-2 font-medium text-accent underline">
+              Try again
+            </button>
+          </div>
         )}
         <div
           ref={mount}
