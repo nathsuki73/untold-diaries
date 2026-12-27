@@ -41,7 +41,10 @@ export default function BrowseStoryCard({
 }) {
   const recipient = story.name?.trim() || "";
   const message = story.message?.trim();
-  const longMessage = message && countStoryCharacters(message) > MAX_UNCLAMPED_MESSAGE_LENGTH;
+  const length = message ? countStoryCharacters(message) : 0;
+  const longMessage = length > MAX_UNCLAMPED_MESSAGE_LENGTH;
+  const messageSize = compact ? "text-lg" : length <= 60 ? "text-[1.65rem]" : "text-xl";
+  const messageClamp = compact ? "line-clamp-2" : longMessage ? "line-clamp-4" : "";
   const sender = story.from?.trim();
   const rawDate =
     story.created_at ??
@@ -76,30 +79,35 @@ export default function BrowseStoryCard({
       />
 
       <div className="pointer-events-none relative z-10 flex min-h-0 flex-1 flex-col">
-        {recipient && (
-          <div className="min-w-0">
-            <h2 className="truncate font-serif text-xl leading-snug text-ink transition-colors group-hover:text-accent">
-              {recipient}
-            </h2>
-          </div>
-        )}
-
-        {date && rawDate && (
-          <p className="mt-3 text-xs text-muted">
-            <time dateTime={rawDate} className="font-medium text-ink">
-              {date}
-            </time>
-          </p>
+        {(recipient || date) && (
+          <header className={`@container flex items-start gap-3 text-muted ${compact ? "mb-2" : "mb-4"}`}>
+            {recipient && (
+              <h2 className="line-clamp-2 min-w-0 text-[13px] leading-4 [overflow-wrap:anywhere] @min-[18rem]:leading-5">
+                {recipient}
+              </h2>
+            )}
+            {date && rawDate && (
+              <time dateTime={rawDate} className="ml-auto w-20 shrink-0 text-right text-[11px] leading-4 tabular-nums @min-[18rem]:w-auto @min-[18rem]:leading-5">
+                {date}
+              </time>
+            )}
+          </header>
         )}
 
         {message && (
-          <p className={`my-3 [overflow-wrap:anywhere] text-ink ${compact ? "text-sm leading-[1.55]" : "text-[15px] leading-7"} ${longMessage ? (compact ? "line-clamp-4" : "line-clamp-3") : ""}`}>
+          <p className={`font-serif font-semibold leading-[1.3] [overflow-wrap:anywhere] text-ink ${compact ? "mb-1" : "mb-3"} ${messageSize} ${messageClamp}`}>
             {message}
           </p>
         )}
 
+        {sender && (
+          <p className={`text-[13px] leading-5 text-muted [overflow-wrap:anywhere] ${compact ? "mb-1 truncate" : "mb-4"}`}>
+            — {sender}
+          </p>
+        )}
+
         {tags.length > 0 && (
-          <p className="mb-3 flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere]">
+          <p className={`flex flex-wrap gap-x-2 gap-y-0.5 text-xs leading-5 text-muted [overflow-wrap:anywhere] ${compact ? "mb-2 max-h-5 overflow-hidden" : "mb-3"}`}>
             {tags.map((tag) => compact ? (
               <span key={tag}>#{tag}</span>
             ) : (
@@ -137,7 +145,7 @@ export default function BrowseStoryCard({
             )}
             <div className="min-w-0 flex-1">
               <p
-                className="truncate text-sm font-bold text-ink"
+                className="truncate text-[13px] font-bold text-ink"
                 title={songTitle}
               >
                 {songTitle}
@@ -149,11 +157,6 @@ export default function BrowseStoryCard({
           </div>)}
         </div>
 
-        {sender && (
-          <p className="mt-3 text-right text-xs text-muted [overflow-wrap:anywhere]">
-            — {sender}
-          </p>
-        )}
       </div>
     </article>
   );

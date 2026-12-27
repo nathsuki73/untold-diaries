@@ -47,13 +47,14 @@ function StoryCardSkeleton() {
       aria-hidden="true"
       className="flex h-full min-h-[16rem] flex-col rounded-xl border border-line bg-surface p-5 sm:p-6"
     >
-      <div className="skeleton h-3 w-8" />
-      <div className="skeleton mt-3 h-6 w-2/3" />
-      <div className="mt-5 space-y-2">
-        <div className="skeleton h-3.5 w-full" />
-        <div className="skeleton h-3.5 w-11/12" />
-        <div className="skeleton h-3.5 w-4/5" />
-        <div className="skeleton h-3.5 w-2/3" />
+      <div className="flex justify-between">
+        <div className="skeleton h-3 w-1/3" />
+        <div className="skeleton h-3 w-2/5" />
+      </div>
+      <div className="my-5 space-y-2">
+        <div className="skeleton h-5 w-full" />
+        <div className="skeleton h-5 w-4/5" />
+        <div className="skeleton h-3 w-1/3" />
       </div>
       <div className="mt-auto border-t border-line pt-4">
         <div className="skeleton h-10 w-full" />
